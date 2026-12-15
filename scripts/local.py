@@ -9,26 +9,34 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-HOME = ROOT / ".skylog" / "quickstart"
-KEY = HOME / "password"
 
 
-def password(create):
+def state_dir(desktop):
+    if desktop:
+        return Path.home() / ".local" / "share" / "skylog" / "desktop"
+    return ROOT / ".skylog" / "quickstart"
+
+
+def password(home, create):
+    key = home / "password"
     if create:
-        HOME.mkdir(parents=True, exist_ok=True, mode=0o700)
+        home.mkdir(parents=True, exist_ok=True, mode=0o700)
         try:
             with os.fdopen(
-                os.open(KEY, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w"
+                os.open(key, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w"
             ) as f:
                 f.write(secrets.token_hex(24))
         except FileExistsError:
             pass
-    if not KEY.exists():
-        raise SystemExit("Run uv run --locked python scripts/local.py setup first.")
-    return KEY.read_text().strip()
+    if not key.exists():
+        flag = "--desktop " if home == state_dir(True) else ""
+        raise SystemExit(
+            f"Run uv run --locked python scripts/local.py {flag}setup first."
+        )
+    return key.read_text().strip()
 
 
-def compose(secret, *args, capture=False):
+def compose(home, secret, *args, capture=False):
     # Keep the Compose project unique to this local installation.
     cmd = [
         "docker",
@@ -36,7 +44,7 @@ def compose(secret, *args, capture=False):
         "-f",
         str(ROOT / "compose.yaml"),
         "-p",
-        "skylog-" + (HOME / "id").read_text().strip(),
+        "skylog-" + (home / "id").read_text().strip(),
         *args,
     ]
     try:
@@ -48,8 +56,9 @@ def compose(secret, *args, capture=False):
             text=True,
         ).stdout
     except (FileNotFoundError, subprocess.CalledProcessError) as exc:
+        flag = "--desktop " if home == state_dir(True) else ""
         raise SystemExit(
-            "Check Docker Compose v2 and rerun scripts/local.py setup."
+            f"Check Docker Compose v2 and rerun scripts/local.py {flag}setup."
         ) from exc
 
 
@@ -70,32 +79,40 @@ def config():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--desktop",
+        action="store_true",
+        help="Use the persistent desktop plugin ledger",
+    )
     parser.add_argument("action", choices=["setup", "config", "stop", "serve", "cli"])
     parser.add_argument("args", nargs=argparse.REMAINDER)
     opts = parser.parse_args()
+    home = state_dir(opts.desktop)
     if opts.action == "config":
+        if opts.desktop:
+            parser.error("The desktop plugin supplies its own MCP configuration.")
         config()
         return
     setup = opts.action == "setup"
-    secret = password(setup)
+    secret = password(home, setup)
     if setup:
         try:
-            with (HOME / "id").open("x") as f:
+            with (home / "id").open("x") as f:
                 f.write(secrets.token_hex(6))
         except FileExistsError:
             pass
-        compose(secret, "up", "-d", "--wait", "--wait-timeout", "90", "db")
+        compose(home, secret, "up", "-d", "--wait", "--wait-timeout", "90", "db")
     if opts.action == "stop":
-        compose(secret, "stop", "db")
+        compose(home, secret, "stop", "db")
         return
-    addr = compose(secret, "port", "db", "5432", capture=True).strip()
+    addr = compose(home, secret, "port", "db", "5432", capture=True).strip()
     host, _, port = addr.rpartition(":")
     if host != "127.0.0.1" or not port.isdecimal():
         raise SystemExit("Expected a loopback PostgreSQL port. Rerun setup.")
     os.environ["SKYLOG_DATABASE_URL"] = (
         f"postgresql://skylog:{secret}@127.0.0.1:{port}/skylog"
     )
-    os.environ["SKYLOG_CACHE_DIR"] = str(HOME / "cache")
+    os.environ["SKYLOG_CACHE_DIR"] = str(home / "cache")
     os.environ.pop("SKYLOG_S3_BUCKET", None)
     if opts.action == "serve":
         from skylog.server import main as serve
@@ -107,7 +124,8 @@ def main():
 
     if setup:
         cli(["init"])
-        config()
+        if not opts.desktop:
+            config()
     else:
         cli(opts.args)
 

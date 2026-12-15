@@ -30,6 +30,10 @@ The higher-motion exposure had **26.8% fewer detections** in the detector interi
 
 ## Quickstart
 
+**Using Codex locally?** [Install the Skylog desktop plugin](docs/plugin.md) to get the research skill and all ten tools without editing client configuration. The plugin requires Git, uv, Docker Compose and a recent Codex CLI. If you already have a working Skylog MCP connection, keep it to continue using the same ledger.
+
+### Standalone MCP server
+
 Skylog runs locally over [Model Context Protocol](https://modelcontextprotocol.io/) stdio. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and [Docker with Compose v2](https://docs.docker.com/compose/install/). From the cloned repository, run
 
 ```sh

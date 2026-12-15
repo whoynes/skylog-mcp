@@ -1,0 +1,11 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "skylog": {
+      "type": "stdio",
+      "command": "uv",
+      "args": ["run", "--locked", "--no-dev", "--directory", "${PLUGIN_ROOT}", "python", "scripts/local.py", "--desktop", "serve"],
+      "cwd": "${PLUGIN_ROOT}"
+    }
+  }
+}
