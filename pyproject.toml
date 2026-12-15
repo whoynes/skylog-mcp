@@ -4,6 +4,8 @@ version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = [
     "psycopg[binary]>=3.2,<4",
+    "numpy>=1.26,<3",
+    "astropy>=6,<9",
     "astroquery>=0.4.11,<0.5",
     "duckdb>=1.4,<2",
     "mcp>=1.25,<2",

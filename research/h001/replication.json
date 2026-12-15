@@ -1,0 +1,151 @@
+{
+  "exposures": [
+    {
+      "exposure": "r0105401002001001001_0001_wfi01_f146",
+      "sha256_path": "08e8d2fa742275e5c96385b7fd4fec282aa5a51da6eb2c02ec6edb109a02195c",
+      "n": 19158,
+      "interior": 17091,
+      "samples": 279,
+      "mode_counts": {
+        "ENG": 272,
+        "SLEW": 7
+      },
+      "attitude_rms_arcsec": 1.8940935312742488,
+      "trimmed_2s_rms_arcsec": 1.9400361952663074
+    },
+    {
+      "exposure": "r0105401002001001001_0002_wfi01_f146",
+      "sha256_path": "43d63ce544ed7b0015e2017724b4a9f46f82634e589b979395a3ddcd40130b45",
+      "n": 26172,
+      "interior": 23346,
+      "samples": 278,
+      "mode_counts": {
+        "ENG": 278
+      },
+      "attitude_rms_arcsec": 0.19635054085163267,
+      "trimmed_2s_rms_arcsec": 0.18653430697046613
+    }
+  ],
+  "minimum_significance": {
+    "0": {
+      "counts": [
+        17091,
+        23346
+      ],
+      "deficit": 0.2679259830377795,
+      "spatial_interval": [
+        0.2527992620518596,
+        0.28343675377984706
+      ],
+      "fewer_in_first": 64,
+      "morphology": [
+        {
+          "coherent_ellipticity": 0.16058140993118286,
+          "axis_deg": 67.98088073730469,
+          "median_fwhm": 0.3294023275375366
+        },
+        {
+          "coherent_ellipticity": 0.052198056131601334,
+          "axis_deg": 75.52298736572266,
+          "median_fwhm": 0.28509169816970825
+        }
+      ]
+    },
+    "5": {
+      "counts": [
+        17091,
+        23346
+      ],
+      "deficit": 0.2679259830377795,
+      "spatial_interval": [
+        0.2527992620518596,
+        0.28343675377984706
+      ],
+      "fewer_in_first": 64,
+      "morphology": [
+        {
+          "coherent_ellipticity": 0.16058140993118286,
+          "axis_deg": 67.98088073730469,
+          "median_fwhm": 0.3294023275375366
+        },
+        {
+          "coherent_ellipticity": 0.052198056131601334,
+          "axis_deg": 75.52298736572266,
+          "median_fwhm": 0.28509169816970825
+        }
+      ]
+    },
+    "7": {
+      "counts": [
+        10288,
+        12394
+      ],
+      "deficit": 0.16992092948200743,
+      "spatial_interval": [
+        0.14007016001288916,
+        0.19854212632987492
+      ],
+      "fewer_in_first": 54,
+      "morphology": [
+        {
+          "coherent_ellipticity": 0.18616583943367004,
+          "axis_deg": 68.88231658935547,
+          "median_fwhm": 0.40121710300445557
+        },
+        {
+          "coherent_ellipticity": 0.054248880594968796,
+          "axis_deg": 83.1756820678711,
+          "median_fwhm": 0.3136025071144104
+        }
+      ]
+    },
+    "10": {
+      "counts": [
+        5670,
+        3887
+      ],
+      "deficit": -0.4587085155647028,
+      "spatial_interval": [
+        -0.5456505599288938,
+        -0.37994978809378266
+      ],
+      "fewer_in_first": 4,
+      "morphology": [
+        {
+          "coherent_ellipticity": 0.20299680531024933,
+          "axis_deg": 71.00466918945312,
+          "median_fwhm": 0.4487228989601135
+        },
+        {
+          "coherent_ellipticity": 0.06253152340650558,
+          "axis_deg": -2.168119430541992,
+          "median_fwhm": 0.3234628438949585
+        }
+      ]
+    },
+    "12": {
+      "counts": [
+        4062,
+        1772
+      ],
+      "deficit": -1.2923250564334086,
+      "spatial_interval": [
+        -1.497786902635568,
+        -1.114026164873363
+      ],
+      "fewer_in_first": 0,
+      "morphology": [
+        {
+          "coherent_ellipticity": 0.2093408703804016,
+          "axis_deg": 72.20466613769531,
+          "median_fwhm": 0.46818965673446655
+        },
+        {
+          "coherent_ellipticity": 0.09617416560649872,
+          "axis_deg": -0.39643409848213196,
+          "median_fwhm": 0.32697176933288574
+        }
+      ]
+    }
+  }
+}

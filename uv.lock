@@ -1634,10 +1634,13 @@ name = "skylog-mcp"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "astropy" },
     { name = "astroquery" },
     { name = "boto3" },
     { name = "duckdb" },
     { name = "mcp" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "psycopg", extra = ["binary"] },
     { name = "requests" },
 ]
@@ -1650,10 +1653,12 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "astropy", specifier = ">=6,<9" },
     { name = "astroquery", specifier = ">=0.4.11,<0.5" },
     { name = "boto3", specifier = ">=1.40,<2" },
     { name = "duckdb", specifier = ">=1.4,<2" },
     { name = "mcp", specifier = ">=1.25,<2" },
+    { name = "numpy", specifier = ">=1.26,<3" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2,<4" },
     { name = "requests", specifier = ">=2.32,<3" },
 ]

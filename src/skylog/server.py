@@ -6,7 +6,7 @@ from typing import Any, Literal
 import psycopg
 from mcp.server.fastmcp import FastMCP
 
-from . import analytics, ledger, retrieval, roman
+from . import analytics, ledger, research, retrieval, roman
 
 
 def build(url: str, agent: str):
@@ -146,6 +146,7 @@ def build(url: str, agent: str):
 
         return invoke("query_data", execute)
 
+    research.register(server, invoke)
     return server
 
 
