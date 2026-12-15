@@ -12,6 +12,19 @@ COLUMNS = (
     "exposure_start_time",
     "exposure_end_time",
     "program",
+    "program_title",
+    "program_category",
+    "visit_id",
+    "ra",
+    "dec",
+    "target_ra",
+    "target_dec",
+    "guide_mode",
+    "exposure_truncated",
+    "engineering_quality",
+    "good_pixel_fraction",
+    "calibration_software_version",
+    "crds_context",
 )
 
 

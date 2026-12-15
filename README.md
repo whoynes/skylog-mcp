@@ -125,3 +125,50 @@ Set SKYLOG_TEST_DATABASE_URL to a disposable PostgreSQL database to include
 the integration tests. Each creates and removes a unique schema. CI uses
 a fresh PostgreSQL service. Tests use synthetic archive responses and make
 no MAST calls. The first-search example above is the live smoke test.
+
+## Preview an observation
+
+Search results include the recorded sky position (ra, dec), intended target,
+footprint, guide mode, quality flags and calibration context. For a file set
+already returned by a search, save a public MAST preview from the shell.
+
+```sh
+uv run skylog preview r0105401002001001001_0001_wfi01_f146 first.png --agent observer
+```
+
+Preview files are display PNGs (maximum 10 MiB) outside the science cache.
+No existing destination is overwritten. The original observation metadata
+lives in the archive and search ledger. A PNG alone does not preserve WCS or
+scientific pixel values. For program 1054 the [commissioning notes](https://roman-docs.stsci.edu/roman-news-hub/roman-commissioning-datasets/high-cadence-time-series-datasets)
+explain the unguided first visits. Inspect guiding and exposure flags before
+comparing detections between frames.
+
+## Optional Rust transfer worker
+
+The Python reference is tagged `python-reference-daf48bf`. Python still
+serves the same six MCP tools, handles MAST discovery, PostgreSQL coordination,
+DuckDB reports and scientific analysis. The Tokio executable handles bounded
+parallel downloads, hashing and atomic local file staging. Install stable Rust
+and run the following from the checkout with the same ledger and cache settings
+as the MCP server.
+
+```sh
+cargo build --locked --release
+export SKYLOG_RETRIEVER="$PWD/target/release/skylog-retrieve"
+uv run skylog work-batch --parallel 2
+```
+
+This processes up to 1–8 queued source catalogs in one batch. Metadata lookups
+are serial. Each transfer is limited to the smaller of 32 MiB and
+SKYLOG_MAX_PRODUCT_BYTES. The existing ledger quota applies. Use the original
+Python work-once command for S3. The new worker requires a dedicated PostgreSQL
+session, not a transaction-pooling proxy. Reservations commit before network I/O.
+The worker holds session locks for its jobs. The next batch marks abandoned jobs
+failed so an operator can retry them. A crash after writing can leave an
+unreferenced cache file. Check free disk space as well as the logical quota.
+No process watches the queue automatically.
+
+Run `cargo test --locked` and see the [transfer benchmark](docs/benchmark.md)
+for performance measurements and the migration decision.
+
+See the [Roman tools guide](docs/roman-tools.md) for the public organization inventory, viewing workflows and telemetry options.

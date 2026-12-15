@@ -26,6 +26,16 @@ def main(argv=None):
     commands.add_parser(
         "work-once", help="Stage at most one queued Roman source catalog"
     )
+    batch = commands.add_parser(
+        "work-batch", help="Stage up to eight catalogs through Tokio"
+    )
+    batch.add_argument("--parallel", type=int, default=2, choices=range(1, 9))
+    preview = commands.add_parser(
+        "preview", help="Save a known Roman observation's PNG preview"
+    )
+    preview.add_argument("file_set")
+    preview.add_argument("destination")
+    preview.add_argument("--agent", required=True)
     retry = commands.add_parser("retry", help="Requeue a failed retrieval")
     retry.add_argument("job_id", type=int)
     export = commands.add_parser(
@@ -58,6 +68,21 @@ def main(argv=None):
             from .worker import run_once
 
             output = run_once(conn)
+        elif args.command == "work-batch":
+            from .tokio_worker import run_batch
+
+            output = run_batch(conn, parallel=args.parallel)
+        elif args.command == "preview":
+            from pathlib import Path
+
+            from .preview import fetch_preview
+
+            output = fetch_preview(
+                conn,
+                file_set=args.file_set,
+                destination=Path(args.destination),
+                agent=args.agent,
+            )
         elif args.command == "retry":
             from .retrieval import retry
 
