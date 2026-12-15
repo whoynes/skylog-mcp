@@ -1,0 +1,104 @@
+"""Two independent stdio clients share one test database and one product."""
+
+import asyncio
+import os
+import sys
+from contextlib import asynccontextmanager
+
+import duckdb
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+
+from skylog import worker
+
+BOOT = """
+from skylog import roman, server
+roman.search=lambda params: [{"fileSetName":"example","program":1054,
+    "exposure_time":66.41,"detector":"WFI01","optical_element":"F146"}]
+server.main()
+"""
+
+
+@asynccontextmanager
+async def client(agent, schema, root):
+    options = StdioServerParameters(
+        command=sys.executable,
+        args=["-c", BOOT],
+        env={
+            "SKYLOG_DATABASE_URL": os.environ["SKYLOG_TEST_DATABASE_URL"],
+            "PGOPTIONS": f"-c search_path={schema}",
+            "SKYLOG_AGENT": agent,
+            "SKYLOG_CACHE_DIR": str(root),
+        },
+    )
+    async with stdio_client(options) as streams, ClientSession(*streams) as session:
+        await session.initialize()
+        yield session
+
+
+async def call(session, tool, **kwargs):
+    result = await session.call_tool(tool, kwargs)
+    assert not result.isError, result.content
+    return result.structuredContent
+
+
+def test_club(conn, tmp_path, monkeypatch):
+    schema = conn.execute("SHOW search_path").fetchone()[0]
+    path = tmp_path / "data.parquet"
+    with duckdb.connect() as db:
+        db.execute(
+            "COPY (SELECT 1 AS label, 12.0 AS ra, -4.0 AS dec) TO ? (FORMAT PARQUET)",
+            [str(path)],
+        )
+    monkeypatch.setenv("SKYLOG_CACHE_DIR", str(tmp_path))
+    monkeypatch.delenv("SKYLOG_S3_BUCKET", raising=False)
+    monkeypatch.setattr(
+        worker, "resolve", lambda name: ("fixture", path.stat().st_size)
+    )
+    monkeypatch.setattr(worker, "stream", lambda uri: [path.read_bytes()])
+
+    async def exercise():
+        async with client("scout", schema, tmp_path) as scout:
+            assert {t.name for t in (await scout.list_tools()).tools} == {
+                "search_archive",
+                "request_data",
+                "query_data",
+                "write_ledger",
+                "read_ledger",
+                "list_requests",
+            }
+            found = await call(scout, "search_archive", program=1054)
+            await call(
+                scout,
+                "write_ledger",
+                note="Verify this field",
+                search_id=found["search_id"],
+            )
+            await call(scout, "request_data", file_set="example", purpose="sample")
+            assert (
+                await scout.call_tool(
+                    "request_data", {"file_set": "unknown", "purpose": "bad"}
+                )
+            ).isError
+        async with client("reviewer", schema, tmp_path) as reviewer:
+            log = await call(reviewer, "read_ledger")
+            assert log["notes"][0]["agent"] == "scout"
+            await call(reviewer, "request_data", file_set="example", purpose="confirm")
+            assert (await call(reviewer, "query_data"))["rows"][0][
+                "exposure_count"
+            ] == 1
+            worker.run_once(conn)
+            assert worker.run_once(conn) == {"status": "idle"}
+            requests = (await call(reviewer, "list_requests"))["requests"]
+            assert {r["agent"] for r in requests} == {"scout", "reviewer"}
+            assert len({r["id"] for r in requests}) == 1
+            assert all(r["status"] == "staged" for r in requests)
+            assert await call(
+                reviewer, "query_data", report="catalog", file_set="example"
+            )
+
+    asyncio.run(exercise())
+    assert (
+        conn.execute("SELECT count(*) FROM tool_log WHERE NOT succeeded").fetchone()[0]
+        == 1
+    )

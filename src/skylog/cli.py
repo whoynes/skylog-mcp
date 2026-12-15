@@ -23,11 +23,20 @@ def main(argv=None):
     search.add_argument("--detector")
     search.add_argument("--filter", dest="optical_element")
     search.add_argument("--limit", type=int, default=5)
+    commands.add_parser(
+        "work-once", help="Stage at most one queued Roman source catalog"
+    )
+    retry = commands.add_parser("retry", help="Requeue a failed retrieval")
+    retry.add_argument("job_id", type=int)
+    export = commands.add_parser(
+        "export", help="Export collected metadata to a local Parquet file"
+    )
+    export.add_argument("path")
     args = parser.parse_args(argv)
     url = os.getenv("SKYLOG_DATABASE_URL")
     if not url:
         parser.error("Set SKYLOG_DATABASE_URL first.")
-    if args.command != "init" and not 1 <= args.limit <= 100:
+    if args.command in ("history", "search") and not 1 <= args.limit <= 100:
         parser.error("Use --limit between 1 and 100.")
     if args.command == "search":
         if not args.agent.strip():
@@ -41,10 +50,29 @@ def main(argv=None):
             )
         except ValueError as exc:
             parser.error(str(exc))
-    with psycopg.connect(url, connect_timeout=5) as conn:
+    with psycopg.connect(url, connect_timeout=5, autocommit=True) as conn:
         if args.command == "init":
             ledger.migrate(conn)
             output = {"initialized": True}
+        elif args.command == "work-once":
+            from .worker import run_once
+
+            output = run_once(conn)
+        elif args.command == "retry":
+            from .retrieval import retry
+
+            retry(conn, job_id=args.job_id)
+            output = {"queued": args.job_id}
+        elif args.command == "export":
+            from pathlib import Path
+
+            from .analytics import export_parquet
+
+            path = Path(args.path).resolve()
+            if path.exists():
+                parser.error("Choose a new file for export")
+            export_parquet(ledger.latest(conn), path)
+            output = {"path": str(path)}
         elif args.command == "history":
             output = ledger.history(conn, limit=args.limit)
         else:

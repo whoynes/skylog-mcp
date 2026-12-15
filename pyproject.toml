@@ -2,10 +2,18 @@
 name = "skylog-mcp"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["psycopg[binary]>=3.2,<4", "astroquery>=0.4.11,<0.5"]
+dependencies = [
+    "psycopg[binary]>=3.2,<4",
+    "astroquery>=0.4.11,<0.5",
+    "duckdb>=1.4,<2",
+    "mcp>=1.25,<2",
+    "boto3>=1.40,<2",
+    "requests>=2.32,<3",
+]
 
 [project.scripts]
 skylog = "skylog.cli:main"
+skylog-mcp = "skylog.server:main"
 
 [build-system]
 requires = ["hatchling"]

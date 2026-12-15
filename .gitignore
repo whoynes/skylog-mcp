@@ -10,3 +10,5 @@ __pycache__/
 *.parquet
 dist/
 .DS_Store
+
+.skylog/
