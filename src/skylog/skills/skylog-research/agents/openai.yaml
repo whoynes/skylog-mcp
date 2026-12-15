@@ -1,0 +1,12 @@
+interface:
+  display_name: "Skylog Research"
+  short_description: "Investigate Roman observations and check the evidence"
+  default_prompt: "Use $skylog-research to compare two Roman exposures and explain what could change the conclusion."
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "skylog"
+      description: "Local Skylog server for Roman archive searches, research notes and calibrated pixels"
+      transport: "stdio"
+policy:
+  allow_implicit_invocation: true

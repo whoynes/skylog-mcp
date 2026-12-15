@@ -32,7 +32,9 @@ async def client(agent, schema, root):
         },
     )
     async with stdio_client(options) as streams, ClientSession(*streams) as session:
-        await session.initialize()
+        initialized = await session.initialize()
+        assert "skill://skylog-research/SKILL.md" in initialized.instructions
+        assert len(initialized.instructions) <= 512
         yield session
 
 
@@ -73,6 +75,12 @@ def test_club(conn, tmp_path, monkeypatch):
             }
             guide = await scout.read_resource("skylog://skills/skylog-research")
             assert "measure_motion" in guide.contents[0].text
+            current = await scout.read_resource("skill://skylog-research/SKILL.md")
+            assert current.contents[0].text == guide.contents[0].text
+            metadata = await scout.read_resource(
+                "skill://skylog-research/agents/openai.yaml"
+            )
+            assert "$skylog-research" in metadata.contents[0].text
             prompt = await scout.get_prompt(
                 "investigate", {"question": "Check these exposures"}
             )

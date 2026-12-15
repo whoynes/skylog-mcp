@@ -13,7 +13,7 @@ def build(url: str, agent: str):
     agent = agent.strip()
     if not url or not 1 <= len(agent) <= 100:
         raise ValueError("Set SKYLOG_DATABASE_URL and SKYLOG_AGENT (1–100 characters).")
-    server = FastMCP("skylog", log_level="WARNING")
+    server = FastMCP("skylog", log_level="WARNING", instructions=research.INSTRUCTIONS)
 
     def invoke(tool, action):
         audit = "INSERT INTO tool_log(agent,tool,succeeded) VALUES (%s,%s,%s)"

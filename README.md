@@ -1,6 +1,8 @@
 # Skylog MCP
 
-**Explore Nancy Grace Roman Space Telescope observations with an AI assistant.** Search the public MAST archive, inspect calibrated pixels and leave a shared record that another researcher can check.
+At 11, [Nancy Grace Roman](https://science.nasa.gov/mission/roman-space-telescope/who-is-nancy-grace-roman/) started an astronomy club with her classmates in Reno, Nevada. They learned the constellations together from a book. She went on to become NASA’s first Chief of Astronomy and helped make the Hubble Space Telescope possible.
+
+**Skylog is a space club for the telescope that bears her name.** Ask an AI assistant to search the public Roman archive, zoom in on a pair of stars, or compare two exposures. Each search goes into a shared ledger so the next person can pick up where you left off.
 
 [![Tests](https://github.com/whoynes/skylog-mcp/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/whoynes/skylog-mcp/actions/workflows/test.yml)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776ab)](pyproject.toml)
@@ -47,7 +49,11 @@ Already have PostgreSQL? [Use your own database](docs/operations.md). Review [se
 
 > Use Skylog to search Roman program 1054, detector WFI01, filter F146. Return two observations. Compare guide mode, truncation and exposure time. Give me the search ID and file set names. Leave the transfer queue unchanged.
 
-For a complete walk-through, [inspect a pair of sources](docs/bulge.md). The optional [research skill](src/skylog/skills/skylog-research/SKILL.md) is available through the `investigate` prompt and `skylog://skills/skylog-research` resource.
+For a complete walk-through, [inspect a pair of sources](docs/bulge.md).
+
+### Research skill
+
+In a trusted checkout, Codex can discover [`$skylog-research`](src/skylog/skills/skylog-research/SKILL.md) through `.agents/skills`. Other MCP clients can request the `investigate` prompt or read `skill://skylog-research/SKILL.md`. The original `skylog://skills/skylog-research` resource remains available. These are ordinary resources. This release does not advertise `skills/list` or `skills/get` from the [MCP Skills extension](https://modelcontextprotocol.io/extensions/skills/overview).
 
 ### Control downloads
 

@@ -13,3 +13,13 @@ dist/
 
 .skylog/
 /target/
+
+# Local credentials, client configuration and private research exports
+/.aws/
+/.codex/
+/.mcp.json
+*.pem
+*.key
+*.pgdump
+*.dump
+/research/private/
