@@ -1,0 +1,20 @@
+name: Feature request
+description: Propose a tool or improve an existing workflow.
+title: "[Feature] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example prompt or API call and expected result
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Data volume, permissions and compatibility

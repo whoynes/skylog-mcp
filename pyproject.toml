@@ -1,6 +1,11 @@
 [project]
 name = "skylog-mcp"
 version = "0.1.0"
+description = "Local MCP server for Roman Space Telescope observations, calibrated cutouts and shared research notes"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "src/skylog/upstream/*/LICENSE.txt"]
+keywords = ["mcp", "astronomy", "roman", "mast", "postgresql"]
 requires-python = ">=3.11"
 dependencies = [
     "psycopg[binary]>=3.2,<4",
@@ -15,6 +20,11 @@ dependencies = [
     "lz4>=4,<5",
     "pillow>=11,<14",
 ]
+
+[project.urls]
+Repository = "https://github.com/whoynes/skylog-mcp"
+Issues = "https://github.com/whoynes/skylog-mcp/issues"
+Documentation = "https://github.com/whoynes/skylog-mcp#quickstart"
 
 [project.scripts]
 skylog = "skylog.cli:main"

@@ -1,6 +1,6 @@
 # Roman tools for Skylog
 
-Reviewed 14 December 2026. The [keyword search](https://github.com/search?q=org%3ARomanSpaceTelescope+Roman&type=repositories) returned six repositories. The [public organization listing](https://github.com/orgs/RomanSpaceTelescope/repositories) included five more. This is a source and documentation review. The upstream packages have not been installed or run as part of Skylog.
+Reviewed 14 December 2026. The [keyword search](https://github.com/search?q=org%3ARomanSpaceTelescope+Roman&type=repositories) returned six repositories. The [public organization listing](https://github.com/orgs/RomanSpaceTelescope/repositories) included five more. This is a source and documentation review. Skylog now packages selected routines and reference tables. See the [source inventory](../src/skylog/upstream/NOTICE.md) for licenses and revisions.
 
 ## For the two Galactic Bulge exposures
 
