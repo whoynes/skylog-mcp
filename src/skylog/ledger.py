@@ -7,9 +7,10 @@ from psycopg.types.json import Jsonb
 
 
 def migrate(conn):
-    migration = Path(__file__).with_name("migrations") / "001_init.sql"
+    folder = Path(__file__).with_name("migrations")
     with conn.transaction():
-        conn.execute(migration.read_text(encoding="utf-8"))
+        for migration in sorted(folder.glob("*.sql")):
+            conn.execute(migration.read_text(encoding="utf-8"))
 
 
 def record_search(conn, *, agent: str, criteria: dict, results: list[dict]) -> int:
@@ -54,3 +55,35 @@ def history(conn, *, limit: int = 20) -> list[dict]:
     for item in records:
         item["created_at"] = item["created_at"].isoformat()
     return records
+
+
+def latest(conn, limit=10000):
+    """Latest metadata per file set. Reject incomplete analytics rather than silently sampling."""
+    rows = conn.execute(
+        """
+        SELECT DISTINCT ON (observation_id) metadata
+        FROM events WHERE observation_id IS NOT NULL
+        ORDER BY observation_id, id DESC LIMIT %s
+    """,
+        (limit + 1,),
+    ).fetchall()
+    if len(rows) > limit:
+        raise ValueError("Collection exceeds the local report limit.")
+    return [row[0] for row in rows]
+
+
+def note(conn, agent, text, request_id=None):
+    if not 1 <= len(text.strip()) <= 4000:
+        raise ValueError("Supply a note of 1–4000 characters.")
+    return conn.execute(
+        """
+        INSERT INTO research_notes(agent, note, request_id) VALUES (%s,%s,%s) RETURNING id
+    """,
+        (agent, text.strip(), request_id),
+    ).fetchone()[0]
+
+
+def recent_notes(conn, limit):
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute("SELECT * FROM research_notes ORDER BY id DESC LIMIT %s", (limit,))
+        return cur.fetchall()

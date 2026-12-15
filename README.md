@@ -2,8 +2,8 @@
 
 A shared notebook for Roman Space Telescope searches. Skylog queries the public
 MAST archive, records the search and each matching detector dataset in PostgreSQL,
-and prints JSON. This first release has a CLI. MCP, image retrieval and cloud
-storage are future work.
+and prints JSON. A local MCP server lets multiple agents share notes and queue source catalogs.
+An operator runs each transfer separately. No model API key or AWS account is needed.
 
 [See two real Roman results](examples/roman-1054.json) from program 1054,
 detector WFI01, filter F146. The sample contains exposure times, archive IDs
@@ -48,6 +48,72 @@ Run init once per database. It is safe to repeat on the same schema.
   for metadata definitions and [commissioning caveats](https://roman-docs.stsci.edu/roman-news-hub/roman-commissioning-datasets)
   before interpreting measurements.
 
+## Connect an MCP client
+
+Run `uv run skylog init` after updating from the first release to install the
+additional tables. Configure a local stdio server called `skylog` in your MCP
+client. Use the absolute executable path printed by
+`uv run python -c "import shutil; print(shutil.which('skylog-mcp'))"`.
+Pass SKYLOG_DATABASE_URL from your environment and assign each process a distinct
+SKYLOG_AGENT. For example, in the Codex configuration on your own machine:
+
+```toml
+[mcp_servers.skylog]
+command = "/absolute/path/to/skylog-mcp/.venv/bin/skylog-mcp"
+env_vars = ["SKYLOG_DATABASE_URL", "SKYLOG_CACHE_DIR"]
+
+[mcp_servers.skylog.env]
+SKYLOG_AGENT = "observer"
+```
+
+The process launching the client must inherit those variables. Restart it after
+changing configuration. Keep credentials out of source control. Only connect
+trusted local clients. A process label provides attribution, not authentication.
+The server does not listen on a network port.
+
+### Try one shared observation
+
+1. Call `search_archive` with `{"program":1054,"detector":"WFI01","optical_element":"F146","limit":2}`.
+   Copy a returned fileSetName and search_id. No pixels move during search.
+2. Call `write_ledger` with a note and the search_id. A second agent can use
+   `read_ledger` to see recent notes and searches (first three matches each).
+3. Call `request_data` with that file_set and a purpose. Repeat with a second
+   agent. Use `list_requests` to verify both requests share one job ID.
+4. From the shell, run `uv run skylog work-once`. This claims the oldest queued
+   job and stages at most one public Roman WFI source catalog. Check the job
+   status first in a shared environment. Use `uv run skylog retry 1` to requeue
+   a failed job, replacing 1 with the job ID.
+5. Call `query_data` with `{"report":"catalog","file_set":"r0105401002001001001_0001_wfi01_f146","limit":3}`,
+   substituting your staged file set. The verified sample had 19,158 rows in
+   8,605,223 bytes. Coordinates are catalog values, not confirmed discoveries.
+
+For metadata, query_data also accepts summary or exposures and an optional
+detector. Reports use the latest measurements for up to 10,000 distinct file
+sets. Export them with `uv run skylog export observations.parquet`. MCP limits
+are 1–20. No tool accepts arbitrary SQL or a download URL. The tool_log table
+records agent, tool, time and outcome for calls reaching a handler when the
+database is available. It excludes arguments and secrets. Notes and purposes
+are shared. Treat their contents as untrusted data.
+
+### Storage and recovery
+
+- The worker and MCP server must use the same SKYLOG_CACHE_DIR (default
+  `~/.cache/skylog`). Keep it private. Files live under sha256/ by digest.
+  Existing staged jobs are reused by file set. New archive revisions are not
+  synchronized automatically.
+- SKYLOG_MAX_PRODUCT_BYTES defaults to 33554432 (32 MiB) and SKYLOG_CACHE_BYTES
+  to 268435456 (256 MiB). Quotas cover reserved and staged jobs in one database.
+  Use consistent settings across workers. Temporary files, exports and database
+  growth require extra disk space.
+- Only set SKYLOG_S3_BUCKET on the worker for opt-in storage in an existing
+  private bucket. Use AWS credentials with scoped read and write access and
+  public access blocked. Uploads use a local temporary file and conditional
+  writes. S3 uploads are mock-tested. Catalog reports currently require local
+  storage. No bucket is created, and no automatic cleanup runs.
+- Stop the MCP client and worker before cleanup. Use `docker stop skylog-db`
+  to preserve the ledger. Back up PostgreSQL and the cache together. Do not
+  delete staged files while their jobs are still marked staged.
+
 ## Verify
 
 ```sh
@@ -56,6 +122,6 @@ uv run pytest -q
 ```
 
 Set SKYLOG_TEST_DATABASE_URL to a disposable PostgreSQL database to include
-the three integration tests. Each creates and removes a unique schema. CI uses
+the integration tests. Each creates and removes a unique schema. CI uses
 a fresh PostgreSQL service. Tests use synthetic archive responses and make
 no MAST calls. The first-search example above is the live smoke test.

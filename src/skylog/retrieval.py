@@ -1,0 +1,192 @@
+"""Transactional retrieval queue and storage reservation ledger."""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from psycopg.rows import dict_row
+
+_SHA256 = re.compile(r"^[0-9a-fA-F]{64}$")
+
+
+def _text(value: Any, name: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{name} must be a non-empty string")
+    return value.strip()
+
+
+def _limit(limit: int) -> int:
+    if not isinstance(limit, int) or isinstance(limit, bool) or limit < 0:
+        raise ValueError("limit must be a non-negative integer")
+    return limit
+
+
+def enqueue(conn: Any, *, agent: str, file_set: str, purpose: str) -> dict:
+    """Create one queue job per known file set and record each request separately."""
+    agent, file_set, purpose = (
+        _text(agent, "agent"),
+        _text(file_set, "file_set"),
+        _text(purpose, "purpose"),
+    )
+    with conn.transaction(), conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            """
+                INSERT INTO retrieval_jobs (file_set) VALUES (%s)
+                ON CONFLICT (file_set) DO NOTHING
+                RETURNING id
+                """,
+            (file_set,),
+        )
+        inserted = cur.fetchone()
+        if inserted:
+            job_id = inserted["id"]
+        else:
+            cur.execute(
+                "SELECT id FROM retrieval_jobs WHERE file_set = %s", (file_set,)
+            )
+            job_id = cur.fetchone()["id"]
+        cur.execute(
+            """
+                INSERT INTO retrieval_requests (job_id, agent, purpose)
+                VALUES (%s, %s, %s) RETURNING id, created_at
+                """,
+            (job_id, agent, purpose),
+        )
+        request = cur.fetchone()
+    return {
+        "id": job_id,
+        "file_set": file_set,
+        "agent": agent,
+        "purpose": purpose,
+        "request_id": request["id"],
+    }
+
+
+def list_requests(conn: Any, *, limit: int = 20) -> list[dict]:
+    limit = _limit(limit)
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            """
+            SELECT r.id AS request_id, r.agent, r.purpose, r.created_at,
+                   j.id, j.file_set, j.status, j.attempts, j.size_bytes,
+                   j.uri, j.sha256, j.error
+            FROM retrieval_requests r JOIN retrieval_jobs j ON j.id = r.job_id
+            ORDER BY r.created_at DESC, r.id DESC LIMIT %s
+            """,
+            (limit,),
+        )
+        return cur.fetchall()
+
+
+def claim(conn: Any) -> dict | None:
+    """Atomically claim the oldest queued job, safely across workers."""
+    with conn.transaction(), conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            """
+                SELECT id, file_set FROM retrieval_jobs
+                WHERE status = 'queued' ORDER BY created_at, id
+                FOR UPDATE SKIP LOCKED LIMIT 1
+                """
+        )
+        job = cur.fetchone()
+        if not job:
+            return None
+        cur.execute(
+            """
+                UPDATE retrieval_jobs
+                SET status = 'running', attempts = attempts + 1, updated_at = now()
+                WHERE id = %s
+                """,
+            (job["id"],),
+        )
+        return dict(job)
+
+
+def reserve(
+    conn: Any, *, job_id: int, size: int, max_bytes: int, quota_bytes: int
+) -> bool:
+    """Reserve bytes if both per-file and total staged/reserved quotas permit it."""
+    if not isinstance(job_id, int) or isinstance(job_id, bool) or job_id <= 0:
+        raise ValueError("job_id must be a positive integer")
+    for value, name in (
+        (size, "size"),
+        (max_bytes, "max_bytes"),
+        (quota_bytes, "quota_bytes"),
+    ):
+        if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+            raise ValueError(f"{name} must be a non-negative integer")
+    if size > max_bytes:
+        return False
+    with conn.transaction(), conn.cursor(row_factory=dict_row) as cur:
+        # A transaction-scoped advisory lock serializes all quota calculations.
+        cur.execute("SELECT pg_advisory_xact_lock(hashtext('skylog-retrieval-quota'))")
+        cur.execute(
+            "SELECT status, reserved_bytes FROM retrieval_jobs WHERE id = %s FOR UPDATE",
+            (job_id,),
+        )
+        job = cur.fetchone()
+        if not job or job["status"] != "running" or job["reserved_bytes"] is not None:
+            return False
+        cur.execute(
+            """
+            SELECT COALESCE(sum(CASE WHEN status = 'staged' THEN size_bytes ELSE reserved_bytes END), 0) AS used
+            FROM retrieval_jobs WHERE status IN ('running', 'staged')
+            """
+        )
+        used = cur.fetchone()["used"] or 0
+        if used + size > quota_bytes:
+            return False
+        cur.execute(
+            "UPDATE retrieval_jobs SET reserved_bytes = %s, updated_at = now() WHERE id = %s",
+            (size, job_id),
+        )
+        return True
+
+
+def finish(conn: Any, *, job_id: int, uri: str, sha256: str) -> None:
+    uri, sha256 = _text(uri, "uri"), _text(sha256, "sha256")
+    if not _SHA256.fullmatch(sha256):
+        raise ValueError("sha256 must be 64 hexadecimal characters")
+    with conn.transaction(), conn.cursor() as cur:
+        cur.execute(
+            """
+            UPDATE retrieval_jobs SET status = 'staged', size_bytes = reserved_bytes,
+                reserved_bytes = NULL, uri = %s, sha256 = lower(%s), error = NULL, updated_at = now()
+            WHERE id = %s AND status = 'running' AND reserved_bytes IS NOT NULL
+            """,
+            (uri, sha256, job_id),
+        )
+        if cur.rowcount != 1:
+            raise ValueError("job is not running with a reservation")
+
+
+def fail(conn: Any, *, job_id: int, error: str) -> None:
+    error = _text(error, "error")
+    with conn.transaction(), conn.cursor() as cur:
+        cur.execute(
+            """
+                UPDATE retrieval_jobs SET status = 'failed', reserved_bytes = NULL,
+                    error = %s, updated_at = now()
+                WHERE id = %s AND status = 'running'
+                """,
+            (error, job_id),
+        )
+        if cur.rowcount != 1:
+            raise ValueError("job is not running")
+
+
+def retry(conn: Any, *, job_id: int) -> None:
+    if not isinstance(job_id, int) or isinstance(job_id, bool) or job_id <= 0:
+        raise ValueError("job_id must be a positive integer")
+    with conn.transaction(), conn.cursor() as cur:
+        cur.execute(
+            """
+                UPDATE retrieval_jobs SET status = 'queued', error = NULL,
+                    reserved_bytes = NULL, updated_at = now()
+                WHERE id = %s AND status = 'failed'
+                """,
+            (job_id,),
+        )
+        if cur.rowcount != 1:
+            raise ValueError("job is not failed")
