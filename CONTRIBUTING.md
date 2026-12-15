@@ -1,6 +1,6 @@
 # Contributing to Skylog
 
-Start with the [recorded example](README.md#try-a-real-result). It exercises the public research artifacts without a database. For a live MCP session use the [quickstart](README.md#quickstart).
+Start with the [quickstart](README.md#quickstart). The connection check reads the local ledger. The optional [live search](README.md#run-a-live-search) contacts MAST.
 
 Small fixes can go straight to a pull request. For a new tool, archive or investigation, [open an issue](https://github.com/whoynes/skylog-mcp/issues/new/choose) first so others can check the scope, data volume and proposed evidence.
 

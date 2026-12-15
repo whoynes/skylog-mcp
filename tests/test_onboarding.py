@@ -3,10 +3,13 @@
 import asyncio
 import json
 import re
+import runpy
 import subprocess
 import sys
 import tomllib
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 from skylog.server import build
 
@@ -17,10 +20,24 @@ def run(*args):
     return subprocess.check_output([sys.executable, *args], cwd=ROOT, text=True)
 
 
-def test_offline_replay():
-    result = run("examples/replay.py")
-    for expected in ("19,158", "26,172", "-26.8%", "+45.9%"):
-        assert expected in result
+def test_live_search_example(capsys):
+    search = runpy.run_path(str(ROOT / "scripts/check_local.py"))["search"]
+    row = {
+        "fileSetName": "demo",
+        "guide_mode": "NONE",
+        "exposure_truncated": True,
+        "exposure_time": 66.4,
+    }
+    client = AsyncMock()
+    client.call_tool.return_value = SimpleNamespace(
+        isError=False, structuredContent={"search_id": 7, "results": [row]}
+    )
+    asyncio.run(search(client))
+    client.call_tool.assert_awaited_once_with(
+        "search_archive",
+        {"program": 1054, "detector": "WFI01", "optical_element": "F146", "limit": 2},
+    )
+    assert json.loads(capsys.readouterr().out) == {"search_id": 7, "results": [row]}
 
 
 def test_config_is_local_and_secret_free(monkeypatch):
