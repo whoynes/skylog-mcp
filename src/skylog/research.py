@@ -1,0 +1,50 @@
+"""Expose the packaged skill to clients with MCP prompts or resources."""
+
+from pathlib import Path
+from typing import Any
+
+from . import instruments
+from .source_review import reviewed
+
+SKILL = (Path(__file__).parent / "skills/skylog-research/SKILL.md").read_text(
+    encoding="utf-8"
+)
+
+
+def register(server, invoke):
+    @server.resource("skylog://skills/skylog-research", mime_type="text/markdown")
+    def research_skill() -> str:
+        """Roman hypothesis testing and evidence handoff procedure."""
+        return SKILL
+
+    @server.prompt()
+    def investigate(question: str) -> str:
+        """Investigate a Roman observation using the Skylog research skill."""
+        return SKILL.split("---", 2)[-1] + "\n\nResearch question\n" + question
+
+    @server.tool()
+    def roman_filter(file_set: str) -> dict[str, Any]:
+        """Get modeled band edges, peak area and visit for a known Roman WFI exposure."""
+        return reviewed(
+            invoke(
+                "roman_filter",
+                lambda db: instruments.filter_info(instruments.exposure(db, file_set)),
+            )
+        )
+
+    @server.tool()
+    def measure_motion(file_set: str) -> dict[str, Any]:
+        """Fetch five bounded public MAST channels for one known 3–300 s exposure. Report 4 Hz attitude RMS including roll."""
+        return reviewed(
+            invoke(
+                "measure_motion",
+                lambda db: instruments.measure(instruments.exposure(db, file_set)),
+            )
+        )
+
+    @server.tool()
+    def compare_catalogs(first: str, second: str) -> dict[str, Any]:
+        """Compare two staged local WFI catalogs by detector region, shape and significance. Use fileSetName values."""
+        from .compare import compare_catalogs as compare
+
+        return invoke("compare_catalogs", lambda db: compare(db, first, second))

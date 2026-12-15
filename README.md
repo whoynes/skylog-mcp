@@ -71,6 +71,18 @@ changing configuration. Keep credentials out of source control. Only connect
 trusted local clients. A process label provides attribution, not authentication.
 The server does not listen on a network port.
 
+### Roman research tools
+
+Use the [Skylog research skill](src/skylog/skills/skylog-research/SKILL.md) or request the MCP prompt `investigate` with a question. Clients can also read `skylog://skills/skylog-research`. Restart existing stdio sessions after updating.
+
+- `roman_filter(file_set)` returns modeled detector band edges, peak area and visit components.
+- `measure_motion(file_set)` reads five public MAST channels over one known exposure and checks 4 Hz coverage.
+- `compare_catalogs(first, second)` compares staged local catalogs over the same detector region and reports significance cuts and shape differences.
+
+On every filter or motion call the server reads the relevant public GitHub files at HEAD and compares their bytes with the [reviewed sources](src/skylog/upstream/NOTICE.md). Only fixed public paths are requested. Each read is capped at 1 MiB. The skill directs the agent to reread the linked sections and report changes or unavailable sources. Other clients may ignore those instructions. Computation always uses packaged versions. The catalog comparison uses local Skylog code.
+
+See [H-001](research/h001/README.md) for a worked example and its limitations.
+
 ### Try one shared observation
 
 1. Call `search_archive` with `{"program":1054,"detector":"WFI01","optical_element":"F146","limit":2}`.
@@ -146,7 +158,7 @@ comparing detections between frames.
 ## Optional Rust transfer worker
 
 The Python reference is tagged `python-reference-daf48bf`. Python still
-serves the same six MCP tools, handles MAST discovery, PostgreSQL coordination,
+serves the MCP tools, handles MAST discovery, PostgreSQL coordination,
 DuckDB reports and scientific analysis. The Tokio executable handles bounded
 parallel downloads, hashing and atomic local file staging. Install stable Rust
 and run the following from the checkout with the same ledger and cache settings

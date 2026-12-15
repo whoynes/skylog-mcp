@@ -66,7 +66,16 @@ def test_club(conn, tmp_path, monkeypatch):
                 "write_ledger",
                 "read_ledger",
                 "list_requests",
+                "compare_catalogs",
+                "measure_motion",
+                "roman_filter",
             }
+            guide = await scout.read_resource("skylog://skills/skylog-research")
+            assert "measure_motion" in guide.contents[0].text
+            prompt = await scout.get_prompt(
+                "investigate", {"question": "Check these exposures"}
+            )
+            assert "Check these exposures" in prompt.messages[0].content.text
             found = await call(scout, "search_archive", program=1054)
             await call(
                 scout,
