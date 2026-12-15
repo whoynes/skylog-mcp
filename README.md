@@ -4,6 +4,8 @@ At 11, [Nancy Grace Roman](https://science.nasa.gov/mission/roman-space-telescop
 
 **Skylog is a space club for the telescope that bears her name.** Ask an AI assistant to search the public Roman archive, zoom in on a pair of stars, or compare two exposures. Each search goes into a shared ledger so the next person can pick up where you left off.
 
+**Using Codex?** [Install the local desktop plugin](docs/plugin.md) for the research skill and all ten tools without editing client configuration. Already connected to Skylog? Keep your existing setup to use the same ledger.
+
 [![Tests](https://github.com/whoynes/skylog-mcp/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/whoynes/skylog-mcp/actions/workflows/test.yml)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776ab)](pyproject.toml)
 [![MCP stdio](https://img.shields.io/badge/MCP-stdio-087e75)](#connect-your-assistant)
@@ -29,10 +31,6 @@ python3 examples/replay.py
 The higher-motion exposure had **26.8% fewer detections** in the detector interior. At detection significance ≥10 it had **45.9% more**. The reversal is why the [investigation](research/h001/README.md) reports both cuts and leaves the cause open.
 
 ## Quickstart
-
-**Using Codex locally?** [Install the Skylog desktop plugin](docs/plugin.md) to get the research skill and all ten tools without editing client configuration. The plugin requires Git, uv, Docker Compose and a recent Codex CLI. If you already have a working Skylog MCP connection, keep it to continue using the same ledger.
-
-### Standalone MCP server
 
 Skylog runs locally over [Model Context Protocol](https://modelcontextprotocol.io/) stdio. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and [Docker with Compose v2](https://docs.docker.com/compose/install/). From the cloned repository, run
 
