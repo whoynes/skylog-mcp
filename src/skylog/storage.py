@@ -76,21 +76,23 @@ def store(
 
         s3 = client if client is not None else boto3.client("s3")
         expected_checksum = base64.b64encode(bytes.fromhex(digest)).decode()
+
+        def verified(head):
+            return (
+                head.get("ContentLength") == size
+                and head.get("ChecksumSHA256") == expected_checksum
+                and head.get("Metadata", {}).get("sha256", digest) == digest
+            )
+
         # A matching object is already the desired content-addressed result.
         try:
-            existing = s3.head_object(Bucket=bucket, Key=key)
+            existing = s3.head_object(Bucket=bucket, Key=key, ChecksumMode="ENABLED")
         except ClientError as error:
             if error.response.get("ResponseMetadata", {}).get("HTTPStatusCode") != 404:
                 raise
             existing = None
         if existing is not None:
-            existing_checksum = existing.get("Metadata", {}).get("sha256")
-            if existing_checksum is None:
-                existing_checksum = existing.get("ChecksumSHA256")
-            if existing.get("ContentLength") == size and existing_checksum in (
-                digest,
-                expected_checksum,
-            ):
+            if verified(existing):
                 return {"uri": f"s3://{bucket}/{key}", "sha256": digest, "size": size}
             raise ValueError("content-addressed S3 object does not match its digest")
         with temporary.open("rb") as source:
@@ -112,14 +114,8 @@ def store(
                     != 412
                 ):
                     raise
-                winner = s3.head_object(Bucket=bucket, Key=key)
-                winner_checksum = winner.get("Metadata", {}).get(
-                    "sha256"
-                ) or winner.get("ChecksumSHA256")
-                if winner.get("ContentLength") != size or winner_checksum not in (
-                    digest,
-                    expected_checksum,
-                ):
+                winner = s3.head_object(Bucket=bucket, Key=key, ChecksumMode="ENABLED")
+                if not verified(winner):
                     raise ValueError(
                         "conditional S3 upload found corrupt content"
                     ) from error

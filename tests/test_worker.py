@@ -42,3 +42,17 @@ def test_limit_before_transfer(conn, monkeypatch):
     with pytest.raises(RuntimeError, match="failed"):
         worker.run_once(conn)
     assert retrieval.list_requests(conn)[0]["status"] == "failed"
+
+
+def test_interrupted_worker_releases_claim(conn, monkeypatch):
+    conn.execute("INSERT INTO observations VALUES ('lost')")
+    retrieval.enqueue(conn, agent="test", file_set="lost", purpose="crash")
+    monkeypatch.setattr(worker, "resolve", lambda key: ("fixture", 5))
+
+    def interrupt(uri):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(worker, "stream", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        worker.run_once(conn)
+    assert retrieval.claim(conn)["file_set"] == "lost"

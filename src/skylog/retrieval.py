@@ -144,8 +144,12 @@ def reserve(
         return True
 
 
-def finish(conn: Any, *, job_id: int, uri: str, sha256: str) -> None:
+def finish(conn: Any, *, job_id: int, uri: str, sha256: str, size: int) -> None:
     uri, sha256 = _text(uri, "uri"), _text(sha256, "sha256")
+    if not uri.endswith("/sha256/" + sha256) or not uri.startswith(
+        ("s3://", "file:///")
+    ):
+        raise ValueError("URI must identify the stored digest")
     if not _SHA256.fullmatch(sha256):
         raise ValueError("sha256 must be 64 hexadecimal characters")
     with conn.transaction(), conn.cursor() as cur:
@@ -153,9 +157,9 @@ def finish(conn: Any, *, job_id: int, uri: str, sha256: str) -> None:
             """
             UPDATE retrieval_jobs SET status = 'staged', size_bytes = reserved_bytes,
                 reserved_bytes = NULL, uri = %s, sha256 = lower(%s), error = NULL, updated_at = now()
-            WHERE id = %s AND status = 'running' AND reserved_bytes IS NOT NULL
+            WHERE id = %s AND status = 'running' AND reserved_bytes = %s
             """,
-            (uri, sha256, job_id),
+            (uri, sha256, job_id, size),
         )
         if cur.rowcount != 1:
             raise ValueError("job is not running with a reservation")

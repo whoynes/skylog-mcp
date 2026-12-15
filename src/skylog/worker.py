@@ -41,6 +41,16 @@ def run_once(conn):
         raise ValueError(
             "Worker needs an autocommit connection for separate reservations"
         )
+    # Keep the claim and its reservation in one transaction. If the process
+    # disappears, PostgreSQL rolls both back. Transfers serialize at reserve().
+    with conn.transaction():
+        result = _process(conn)
+    if "error" in result:
+        raise RuntimeError(f"Job {result['job_id']} failed ({result['error']})")
+    return result
+
+
+def _process(conn):
     maximum = int(os.getenv("SKYLOG_MAX_PRODUCT_BYTES", "33554432"))
     quota = int(os.getenv("SKYLOG_CACHE_BYTES", "268435456"))
     root = Path(os.getenv("SKYLOG_CACHE_DIR", "~/.cache/skylog")).expanduser().resolve()
@@ -64,6 +74,6 @@ def run_once(conn):
     except Exception as exc:  # noqa: BLE001 - release reservation on any failure
         # Never log signed URLs, upstream response bodies, or connection details.
         retrieval.fail(conn, job_id=job_id, error=type(exc).__name__)
-        raise RuntimeError(f"Job {job_id} failed ({type(exc).__name__})") from None
-    retrieval.finish(conn, job_id=job_id, uri=stored["uri"], sha256=stored["sha256"])
+        return {"job_id": job_id, "error": type(exc).__name__}
+    retrieval.finish(conn, job_id=job_id, **stored)
     return {"job_id": job_id, "source": uri, **stored}

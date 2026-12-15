@@ -14,7 +14,8 @@ def test_enqueue_claim_reserve_finish(conn):
     finish(
         conn,
         job_id=job["id"],
-        uri="s3://bucket/item",
+        size=12,
+        uri="s3://bucket/sha256/" + hashlib.sha256(b"x").hexdigest(),
         sha256=hashlib.sha256(b"x").hexdigest(),
     )
     assert list_requests(conn, limit=1)[0]["status"] == "staged"

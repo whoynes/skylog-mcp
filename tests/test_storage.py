@@ -100,7 +100,11 @@ def test_store_s3_reuses_matching_object(tmp_path):
     payload = b"existing"
     digest = hashlib.sha256(payload).hexdigest()
     client = FakeS3(
-        head={"ContentLength": len(payload), "Metadata": {"sha256": digest}}
+        head={
+            "ContentLength": len(payload),
+            "Metadata": {"sha256": digest},
+            "ChecksumSHA256": base64.b64encode(bytes.fromhex(digest)).decode(),
+        }
     )
     result = store(
         [payload],
@@ -116,7 +120,13 @@ def test_store_s3_reuses_matching_object(tmp_path):
 
 def test_store_s3_rejects_corrupt_existing_object(tmp_path):
     payload = b"expected"
-    client = FakeS3(head={"ContentLength": 99, "Metadata": {"sha256": "wrong"}})
+    client = FakeS3(
+        head={
+            "ContentLength": len(payload),
+            "Metadata": {"sha256": hashlib.sha256(payload).hexdigest()},
+            "ChecksumSHA256": "bad",
+        }
+    )
     with pytest.raises(ValueError, match="does not match"):
         store(
             [payload],
