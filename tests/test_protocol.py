@@ -69,6 +69,7 @@ def test_club(conn, tmp_path, monkeypatch):
                 "compare_catalogs",
                 "measure_motion",
                 "roman_filter",
+                "roman_cutout",
             }
             guide = await scout.read_resource("skylog://skills/skylog-research")
             assert "measure_motion" in guide.contents[0].text

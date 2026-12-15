@@ -11,6 +11,9 @@ dependencies = [
     "mcp>=1.25,<2",
     "boto3>=1.40,<2",
     "requests>=2.32,<3",
+    "asdf>=5,<7",
+    "lz4>=4,<5",
+    "pillow>=11,<14",
 ]
 
 [project.scripts]

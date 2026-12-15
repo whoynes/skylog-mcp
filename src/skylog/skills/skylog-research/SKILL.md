@@ -21,6 +21,10 @@ For changed files, compare the current link with the pinned method and explain a
 - Use query_data for staged catalog summaries and compare_catalogs for two staged local catalogs. Check existing requests before requesting missing products within the assigned budget. request_data queues work. An operator runs transfers. If data are pending, report the gap.
 - See [Roman WFI tools](https://github.com/RomanSpaceTelescope/roman-wfi-tools/tree/a27d6c722d5339b756406d270a7b73455e3eb495) for telemetry and deeper image analysis. Its metadata export can load whole detector arrays. Prefer archive search for discovery. JeffTools models detector response. RBVT predicts background using a reference calendar. Neither measures actual motion.
 
+## Inspect candidates
+
+Use roman_cutout with one or two catalog labels for a native calibrated stamp. Check the transfer budget first (up to 73 MB per cold read). Group requests by exposure to reuse the last plane. Record the block hash, image flags and nonfinite pixel count. Black can mean missing data. The PNG repeats detector pixels and uses local contrast. Avoid brightness comparisons between PNGs. Inspect the quality array and independent visits before a discovery claim.
+
 ## Challenge the result
 
 Compare like detector, filter, exposure duration, calibration and sky footprint. Equal detector areas can cover different sky. Check edge masks, thresholds and competing alignment peaks. Detections can split along a trail. Catalog rows do not directly measure distinct stars. Spatial resampling measures field variation. Simultaneous detectors share a motion event.

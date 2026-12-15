@@ -43,6 +43,13 @@ def register(server, invoke):
         )
 
     @server.tool()
+    def roman_cutout(file_set: str, labels: list[int], width: int = 41):
+        """Show native calibrated pixels around 1–2 staged catalog labels. Odd width 17–257. Up to 73 MB on cache miss. Check flags."""
+        from .cutout import cutout
+
+        return invoke("roman_cutout", lambda db: cutout(db, file_set, labels, width))
+
+    @server.tool()
     def compare_catalogs(first: str, second: str) -> dict[str, Any]:
         """Compare two staged local WFI catalogs by detector region, shape and significance. Use fileSetName values."""
         from .compare import compare_catalogs as compare

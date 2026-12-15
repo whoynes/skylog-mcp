@@ -77,6 +77,7 @@ Use the [Skylog research skill](src/skylog/skills/skylog-research/SKILL.md) or r
 
 - `roman_filter(file_set)` returns modeled detector band edges, peak area and visit components.
 - `measure_motion(file_set)` reads five public MAST channels over one known exposure and checks 4 Hz coverage.
+- `roman_cutout(file_set, labels, width=41)` returns a PNG and provenance for one or two labels in a staged local catalog. For example, use `{"file_set":"r0105401002001001001_0002_wfi01_f146","labels":[1771,2176],"width":31}`. The first call reads up to 73 MB from a public calibrated ASDF and caches one science plane per server process. Only indexed 4088 × 4088 float32 WFI images with a supported checksummed science block qualify. A cold read can take over a minute. Allow sufficient client timeout. No DQ mask is applied. The contrast stretch is local and the zoom repeats pixels. Do photometry on calibrated arrays with appropriate quality masks.
 - `compare_catalogs(first, second)` compares staged local catalogs over the same detector region and reports significance cuts and shape differences.
 
 On every filter or motion call the server reads the relevant public GitHub files at HEAD and compares their bytes with the [reviewed sources](src/skylog/upstream/NOTICE.md). Only fixed public paths are requested. Each read is capped at 1 MiB. The skill directs the agent to reread the linked sections and report changes or unavailable sources. Other clients may ignore those instructions. Computation always uses packaged versions. The catalog comparison uses local Skylog code.
