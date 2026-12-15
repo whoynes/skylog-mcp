@@ -12,6 +12,10 @@ import duckdb
 from psycopg.rows import dict_row
 
 
+class CatalogInputError(ValueError):
+    """Safe client guidance. Use only controlled text and allowlisted fields."""
+
+
 def _cache_file(job: dict) -> Path:
     digest = job.get("sha256")
     if (
@@ -43,22 +47,75 @@ def _cache_file(job: dict) -> Path:
     return path
 
 
-def catalog_report(conn, *, file_set: str, limit: int = 10) -> dict:
-    """Return a count and small coordinate sample from one staged catalog."""
-    if not isinstance(file_set, str) or not file_set.strip():
-        raise ValueError("file_set must be a non-empty string")
-    if isinstance(limit, bool) or not isinstance(limit, int) or not 0 <= limit <= 100:
-        raise ValueError("limit must be between 0 and 100")
+def staged_catalog(conn, file_set: str) -> tuple[Path, dict]:
+    """Resolve a verified local job and the latest search metadata for its file set."""
+    if not isinstance(file_set, str) or not file_set.strip() or len(file_set) > 512:
+        raise ValueError("Invalid file set")
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
-            "SELECT file_set, uri, sha256, size_bytes FROM retrieval_jobs "
-            "WHERE file_set = %s AND status = 'staged'",
+            """
+            SELECT j.file_set, j.uri, j.sha256, j.size_bytes, e.request_id AS search_id,
+                   upper(e.metadata->>'optical_element') AS optical_element,
+                   e.metadata->>'dataset_category' AS dataset_category,
+                   e.metadata->>'calibration_software_version' AS calibration_software_version,
+                   e.metadata->>'crds_context' AS crds_context
+            FROM retrieval_jobs j LEFT JOIN events e ON e.observation_id = j.file_set
+            WHERE j.file_set = %s AND j.status = 'staged'
+            ORDER BY e.id DESC LIMIT 1
+            """,
             (file_set,),
         )
         job = cur.fetchone()
     if job is None:
-        raise ValueError("no staged catalog for file_set")
-    path = _cache_file(job)
+        raise CatalogInputError(
+            "No staged catalog. Check list_requests and wait for the worker."
+        )
+    try:
+        path = _cache_file(job)
+    except (ValueError, OSError, RuntimeError):
+        raise CatalogInputError(
+            "Local catalog verification failed. Check for S3 storage, missing files or a checksum mismatch."
+        ) from None
+    del job["uri"]
+    return path, job
+
+
+def matched_catalogs(conn, first: str, second: str, radius_arcsec: float, limit: int):
+    """Require two distinct recorded imaging bands before comparing positions."""
+    from .instruments import AREA
+    from .matching import match_sources
+
+    if first == second or not 0 < radius_arcsec <= 60:
+        raise ValueError("Choose different catalogs and a radius in (0, 60] arcsec")
+    a, left = staged_catalog(conn, first)
+    b, right = staged_catalog(conn, second)
+    bands = [item["optical_element"] for item in (left, right)]
+    known = {
+        band for detector in AREA["detectors"].values() for band in detector["peak_m2"]
+    }
+    if len(set(bands)) != 2 or not known.issuperset(bands):
+        raise CatalogInputError(
+            "Two distinct recorded WFI imaging filters are required."
+        )
+    if left["sha256"].lower() == right["sha256"].lower():
+        raise CatalogInputError("Both jobs refer to the same catalog.")
+    return {
+        "inputs": {"first": left, "second": right},
+        "coordinates": "Catalog ra, dec assumed ICRS degrees",
+        "photometry": "Unconverted catalog values. Verify flux units, AB magnitudes and errors against the product schema.",
+        "limitations": (
+            "Positional candidates only. No epoch propagation, astrometric correction, "
+            "quality cuts or depth and footprint matching. Check flags and uncertainties."
+        ),
+        **match_sources(a, b, radius_arcsec, limit),
+    }
+
+
+def catalog_report(conn, *, file_set: str, limit: int = 10) -> dict:
+    """Return a count and small coordinate sample from one staged catalog."""
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 0 <= limit <= 100:
+        raise ValueError("limit must be between 0 and 100")
+    path, _ = staged_catalog(conn, file_set)
     db = duckdb.connect(":memory:")
     try:
         count = db.execute(
