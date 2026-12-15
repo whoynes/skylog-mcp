@@ -108,6 +108,17 @@ def build(url: str, agent: str):
         return invoke("request_data", execute)
 
     @server.tool()
+    def preview_cache_eviction(file_sets: list[str]) -> dict[str, Any]:
+        """Dry run for 1–20 file sets. Check local hashes within 64 MiB and
+        protect shared jobs. Never removes files or changes job status.
+        """
+        from .eviction import preview_eviction
+
+        return invoke(
+            "preview_cache_eviction", lambda db: preview_eviction(db, file_sets)
+        )
+
+    @server.tool()
     def list_requests(limit: int = 10) -> dict[str, Any]:
         """List recent catalog requests and shared job status. Limit 1–20."""
 

@@ -68,6 +68,7 @@ def test_club(conn, tmp_path, monkeypatch):
                 "write_ledger",
                 "read_ledger",
                 "list_requests",
+                "preview_cache_eviction",
                 "compare_catalogs",
                 "measure_motion",
                 "roman_filter",
@@ -107,6 +108,15 @@ def test_club(conn, tmp_path, monkeypatch):
             ] == 1
             worker.run_once(conn)
             assert worker.run_once(conn) == {"status": "idle"}
+            preview = await call(
+                reviewer, "preview_cache_eviction", file_sets=["example"]
+            )
+            assert preview["dry_run"] and preview["candidate_bytes"] == 0
+            assert preview["items"][0]["reason"] == "shared"
+            assert "uri" not in preview["items"][0]
+            assert (
+                await reviewer.call_tool("preview_cache_eviction", {"file_sets": []})
+            ).isError
             requests = (await call(reviewer, "list_requests"))["requests"]
             assert {r["agent"] for r in requests} == {"scout", "reviewer"}
             assert len({r["id"] for r in requests}) == 1
@@ -118,5 +128,5 @@ def test_club(conn, tmp_path, monkeypatch):
     asyncio.run(exercise())
     assert (
         conn.execute("SELECT count(*) FROM tool_log WHERE NOT succeeded").fetchone()[0]
-        == 1
+        == 2
     )
