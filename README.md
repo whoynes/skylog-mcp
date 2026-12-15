@@ -41,7 +41,22 @@ Expect **Connected to Skylog. Ledger readable. 10 tools available.** Setup start
 
 Already have PostgreSQL? [Use your own database](docs/operations.md). Review [security and data access](SECURITY.md) before connecting an agent.
 
-### Connect your assistant
+## How it works
+
+```mermaid
+flowchart LR
+    A["Your AI assistant"] <-->|stdio| S["Skylog MCP"]
+    S <-->|Search and cutouts| M["Roman archive · MAST"]
+    S <-->|Searches, notes and jobs| L[("PostgreSQL")]
+    L -->|Queued job| W["Download worker"]
+    M -->|Catalog| W
+    W -->|Save once| C[("Local cache")]
+    C -->|Read with DuckDB| S
+```
+
+Your assistant searches MAST through Skylog. PostgreSQL keeps a shared record of searches, notes and download requests across restarts. When you run the worker, it saves a catalog locally so agents can reuse it. Image cutouts take a shorter route. Skylog reads pixels directly from MAST and keeps the latest science plane in memory.
+
+## Connect your assistant
 
 1. Copy the generated TOML into your Codex configuration, or merge the JSON entry into a client that supports local `mcpServers`. The command uses absolute paths. Reprint it with `uv run --locked python scripts/local.py config`.
 2. Restart the client. If it offers timeouts, allow 180 seconds for a cold image request.
