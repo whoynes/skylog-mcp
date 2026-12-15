@@ -1,0 +1,24 @@
+name: Research proposal
+description: Design a test, replicate a result or challenge an interpretation.
+title: "[Research] "
+body:
+  - type: textarea
+    id: prediction
+    attributes:
+      label: What would support or challenge the hypothesis?
+    validations:
+      required: true
+  - type: textarea
+    id: data
+    attributes:
+      label: Inputs and transfer budget
+      description: List public identifiers, archive, footprint, independent visits and approximate bytes.
+    validations:
+      required: true
+  - type: textarea
+    id: method
+    attributes:
+      label: Method and controls
+      description: Describe the denominator, quality cuts, confounders and replication plan.
+    validations:
+      required: true

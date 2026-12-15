@@ -1,6 +1,6 @@
 # Transfer benchmark
 
-The Python MCP server and its six tools stay in place. At four concurrent
+Python continues to serve MCP tools. At four concurrent
 transfers the Tokio downloader used about 68% less peak resident memory in this
 test. Its median throughput was lower. Keep it opt-in for memory-constrained
 local batches. This test does not measure the MCP server or justify replacing it.

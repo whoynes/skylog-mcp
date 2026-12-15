@@ -1,187 +1,89 @@
-# Skylog
+# Skylog MCP
 
-A shared notebook for Roman Space Telescope searches. Skylog queries the public
-MAST archive, records the search and each matching detector dataset in PostgreSQL,
-and prints JSON. A local MCP server lets multiple agents share notes and queue source catalogs.
-An operator runs each transfer separately. No model API key or AWS account is needed.
+**Explore Nancy Grace Roman Space Telescope observations with an AI assistant.** Search the public MAST archive, inspect calibrated pixels and leave a shared record that another researcher can check.
 
-[See two real Roman results](examples/roman-1054.json) from program 1054,
-detector WFI01, filter F146. The sample contains exposure times, archive IDs
-and sky footprints. The request ID belongs to the disposable test database.
-These commissioning observations are metadata matches, not scientific findings.
+[![Tests](https://github.com/whoynes/skylog-mcp/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/whoynes/skylog-mcp/actions/workflows/test.yml)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776ab)](pyproject.toml)
+[![MCP stdio](https://img.shields.io/badge/MCP-stdio-087e75)](#connect-your-assistant)
 
-## First search
+[Quickstart](#quickstart) · [Tools](#tools) · [Worked example](research/h001/README.md) · [Operations](docs/operations.md) · [Contributing](CONTRIBUTING.md)
 
-Use uv, Python 3.11+ (tested on 3.13), and a dedicated PostgreSQL 17 database.
-For a local database with Docker, run the following from the repository root.
-The example password is for loopback-only development. The named volume retains
-the ledger across container restarts.
+![Roman WFI Galactic bulge field with a 35 by 35 pixel inset around catalog labels 1771 and 2176](docs/assets/bulge.png)
 
-```sh
-uv sync --locked
-docker run -d --name skylog-db -p 127.0.0.1:55432:5432 \
-  -v skylog-data:/var/lib/postgresql/data \
-  -e POSTGRES_DB=skylog -e POSTGRES_PASSWORD=local_dev postgres:17-alpine
-export SKYLOG_DATABASE_URL=postgresql://postgres:local_dev@127.0.0.1:55432/skylog
-until docker exec skylog-db pg_isready -U postgres -d skylog; do sleep 1; done
-uv run skylog init
-uv run skylog search --agent observer --program 1054 --detector WFI01 --filter F146 --limit 2
-uv run skylog history --limit 1
-```
+*Roman program 1054, retrieved from [MAST](https://mast.stsci.edu/). The inset enlarges two detections. Their physical relationship is unknown. [Image provenance](docs/bulge.md)*
 
-Use `docker stop skylog-db` and `docker start skylog-db` between sessions.
-With an existing database, set SKYLOG_DATABASE_URL yourself and skip Docker.
-Run init once per database. It is safe to repeat on the same schema.
+<!-- Demo video goes here. Keep the still and the text walkthrough accessible. -->
 
-## What gets recorded
+## Try a real result
 
-- Search requires a positive program ID and a self-reported agent label.
-  Detector and optical element are optional. The default limit is 5 and maximum
-  is 100. A MAST maximum-results warning means additional matches may exist.
-- Each successful query, including zero matches, creates a request. A dataset is
-  identified by its Roman fileSetName. Multiple product levels can belong to one
-  dataset. Each event preserves the metadata returned at search time.
-- Inserts commit together. Failed network calls leave no entry. Database triggers
-  block ordinary updates and deletes to requests and events. This is a local
-  research log, not an authenticated audit service. Keep database access private.
-- Search performs no image downloads. See the [STScI search notebook](https://spacetelescope.github.io/mast_notebooks/notebooks/Roman/MAST_metadata_search/MAST_metadata_search.html)
-  for metadata definitions and [commissioning caveats](https://roman-docs.stsci.edu/roman-news-hub/roman-commissioning-datasets)
-  before interpreting measurements.
-
-## Connect an MCP client
-
-Run `uv run skylog init` after updating from the first release to install the
-additional tables. Configure a local stdio server called `skylog` in your MCP
-client. Use the absolute executable path printed by
-`uv run python -c "import shutil; print(shutil.which('skylog-mcp'))"`.
-Pass SKYLOG_DATABASE_URL from your environment and assign each process a distinct
-SKYLOG_AGENT. For example, in the Codex configuration on your own machine:
-
-```toml
-[mcp_servers.skylog]
-command = "/absolute/path/to/skylog-mcp/.venv/bin/skylog-mcp"
-env_vars = ["SKYLOG_DATABASE_URL", "SKYLOG_CACHE_DIR"]
-
-[mcp_servers.skylog.env]
-SKYLOG_AGENT = "observer"
-```
-
-The process launching the client must inherit those variables. Restart it after
-changing configuration. Keep credentials out of source control. Only connect
-trusted local clients. A process label provides attribution, not authentication.
-The server does not listen on a network port.
-
-### Roman research tools
-
-Use the [Skylog research skill](src/skylog/skills/skylog-research/SKILL.md) or request the MCP prompt `investigate` with a question. Clients can also read `skylog://skills/skylog-research`. Restart existing stdio sessions after updating.
-
-- `roman_filter(file_set)` returns modeled detector band edges, peak area and visit components.
-- `measure_motion(file_set)` reads five public MAST channels over one known exposure and checks 4 Hz coverage.
-- `roman_cutout(file_set, labels, width=41)` returns a PNG and provenance for one or two labels in a staged local catalog. For example, use `{"file_set":"r0105401002001001001_0002_wfi01_f146","labels":[1771,2176],"width":31}`. The first call reads up to 73 MB from a public calibrated ASDF and caches one science plane per server process. Only indexed 4088 × 4088 float32 WFI images with a supported checksummed science block qualify. A cold read can take over a minute. Allow sufficient client timeout. No DQ mask is applied. The contrast stretch is local and the zoom repeats pixels. Do photometry on calibrated arrays with appropriate quality masks.
-- `compare_catalogs(first, second)` compares staged local catalogs over the same detector region and reports significance cuts and shape differences.
-
-On every filter or motion call the server reads the relevant public GitHub files at HEAD and compares their bytes with the [reviewed sources](src/skylog/upstream/NOTICE.md). Only fixed public paths are requested. Each read is capped at 1 MiB. The skill directs the agent to reread the linked sections and report changes or unavailable sources. Other clients may ignore those instructions. Computation always uses packaged versions. The catalog comparison uses local Skylog code.
-
-See [H-001](research/h001/README.md) for a worked example and its limitations.
-
-### Try one shared observation
-
-1. Call `search_archive` with `{"program":1054,"detector":"WFI01","optical_element":"F146","limit":2}`.
-   Copy a returned fileSetName and search_id. No pixels move during search.
-2. Call `write_ledger` with a note and the search_id. A second agent can use
-   `read_ledger` to see recent notes and searches (first three matches each).
-3. Call `request_data` with that file_set and a purpose. Repeat with a second
-   agent. Use `list_requests` to verify both requests share one job ID.
-4. From the shell, run `uv run skylog work-once`. This claims the oldest queued
-   job and stages at most one public Roman WFI source catalog. Check the job
-   status first in a shared environment. Use `uv run skylog retry 1` to requeue
-   a failed job, replacing 1 with the job ID.
-5. Call `query_data` with `{"report":"catalog","file_set":"r0105401002001001001_0001_wfi01_f146","limit":3}`,
-   substituting your staged file set. The verified sample had 19,158 rows in
-   8,605,223 bytes. Coordinates are catalog values, not confirmed discoveries.
-
-For metadata, query_data also accepts summary or exposures and an optional
-detector. Reports use the latest measurements for up to 10,000 distinct file
-sets. Export them with `uv run skylog export observations.parquet`. MCP limits
-are 1–20. No tool accepts arbitrary SQL or a download URL. The tool_log table
-records agent, tool, time and outcome for calls reaching a handler when the
-database is available. It excludes arguments and secrets. Notes and purposes
-are shared. Treat their contents as untrusted data.
-
-### Storage and recovery
-
-- The worker and MCP server must use the same SKYLOG_CACHE_DIR (default
-  `~/.cache/skylog`). Keep it private. Files live under sha256/ by digest.
-  Existing staged jobs are reused by file set. New archive revisions are not
-  synchronized automatically.
-- SKYLOG_MAX_PRODUCT_BYTES defaults to 33554432 (32 MiB) and SKYLOG_CACHE_BYTES
-  to 268435456 (256 MiB). Quotas cover reserved and staged jobs in one database.
-  Use consistent settings across workers. Temporary files, exports and database
-  growth require extra disk space.
-- Only set SKYLOG_S3_BUCKET on the worker for opt-in storage in an existing
-  private bucket. Use AWS credentials with scoped read and write access and
-  public access blocked. Uploads use a local temporary file and conditional
-  writes. S3 uploads are mock-tested. Catalog reports currently require local
-  storage. No bucket is created, and no automatic cleanup runs.
-- Stop the MCP client and worker before cleanup. Use `docker stop skylog-db`
-  to preserve the ledger. Back up PostgreSQL and the cache together. Do not
-  delete staged files while their jobs are still marked staged.
-
-## Verify
+Why did two exposures of the same field yield different source counts? Replay the saved measurements with Python 3.11+ and no other dependencies.
 
 ```sh
-uv run ruff check
-uv run pytest -q
+git clone https://github.com/whoynes/skylog-mcp.git
+cd skylog-mcp
+python3 examples/replay.py
 ```
 
-Set SKYLOG_TEST_DATABASE_URL to a disposable PostgreSQL database to include
-the integration tests. Each creates and removes a unique schema. CI uses
-a fresh PostgreSQL service. Tests use synthetic archive responses and make
-no MAST calls. The first-search example above is the live smoke test.
+The higher-motion exposure had **26.8% fewer detections** in the detector interior. At detection significance ≥10 it had **45.9% more**. The reversal is why the [investigation](research/h001/README.md) reports both cuts and leaves the cause open.
 
-## Preview an observation
+## Quickstart
 
-Search results include the recorded sky position (ra, dec), intended target,
-footprint, guide mode, quality flags and calibration context. For a file set
-already returned by a search, save a public MAST preview from the shell.
+Skylog runs locally over [Model Context Protocol](https://modelcontextprotocol.io/) stdio. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and [Docker with Compose v2](https://docs.docker.com/compose/install/). From the cloned repository, run
 
 ```sh
-uv run skylog preview r0105401002001001001_0001_wfi01_f146 first.png --agent observer
+uv run --locked python scripts/local.py setup
+uv run --locked python scripts/check_local.py
 ```
 
-Preview files are display PNGs (maximum 10 MiB) outside the science cache.
-No existing destination is overwritten. The original observation metadata
-lives in the archive and search ledger. A PNG alone does not preserve WCS or
-scientific pixel values. For program 1054 the [commissioning notes](https://roman-docs.stsci.edu/roman-news-hub/roman-commissioning-datasets/high-cadence-time-series-datasets)
-explain the unguided first visits. Inspect guiding and exposure flags before
-comparing detections between frames.
+Expect **Connected to Skylog. Ledger readable. 10 tools available.** Setup starts PostgreSQL 17 on a random loopback port, generates a local password, applies migrations and prints client configuration. Your existing database stays separate. No model API key or AWS account is required by Skylog.
 
-## Optional Rust transfer worker
+Already have PostgreSQL? [Use your own database](docs/operations.md). Review [security and data access](SECURITY.md) before connecting an agent.
 
-The Python reference is tagged `python-reference-daf48bf`. Python still
-serves the MCP tools, handles MAST discovery, PostgreSQL coordination,
-DuckDB reports and scientific analysis. The Tokio executable handles bounded
-parallel downloads, hashing and atomic local file staging. Install stable Rust
-and run the following from the checkout with the same ledger and cache settings
-as the MCP server.
+### Connect your assistant
+
+1. Copy the generated TOML into your Codex configuration, or merge the JSON entry into a client that supports local `mcpServers`. The command uses absolute paths. Reprint it with `uv run --locked python scripts/local.py config`.
+2. Restart the client. If it offers timeouts, allow 180 seconds for a cold image request.
+3. Ask your assistant to run a small search.
+
+> Use Skylog to search Roman program 1054, detector WFI01, filter F146. Return two observations. Compare guide mode, truncation and exposure time. Give me the search ID and file set names. Leave the transfer queue unchanged.
+
+For a complete walk-through, [inspect a pair of sources](docs/bulge.md). The optional [research skill](src/skylog/skills/skylog-research/SKILL.md) is available through the `investigate` prompt and `skylog://skills/skylog-research` resource.
+
+### Control downloads
+
+Archive searches retrieve metadata. Agents can queue catalogs. Inspect `list_requests` first, then run this command once per job you want to process. It takes the **oldest queued job**.
 
 ```sh
-cargo build --locked --release
-export SKYLOG_RETRIEVER="$PWD/target/release/skylog-retrieve"
-uv run skylog work-batch --parallel 2
+uv run --locked python scripts/local.py cli work-once
 ```
 
-This processes up to 1–8 queued source catalogs in one batch. Metadata lookups
-are serial. Each transfer is limited to the smaller of 32 MiB and
-SKYLOG_MAX_PRODUCT_BYTES. The existing ledger quota applies. Use the original
-Python work-once command for S3. The new worker requires a dedicated PostgreSQL
-session, not a transaction-pooling proxy. Reservations commit before network I/O.
-The worker holds session locks for its jobs. The next batch marks abandoned jobs
-failed so an operator can retry them. A crash after writing can leave an
-unreferenced cache file. Check free disk space as well as the logical quota.
-No process watches the queue automatically.
+The default catalog limit is 32 MiB per product and 256 MiB total. **Image calls fetch pixels directly** and may transfer up to 73 MB per cold read, outside the catalog quota. A server process reuses its most recent science plane.
 
-Run `cargo test --locked` and see the [transfer benchmark](docs/benchmark.md)
-for performance measurements and the migration decision.
+Stop the local database with `uv run --locked python scripts/local.py stop`. Run setup again to resume. Keep the ignored `.skylog/quickstart` directory and Docker volume together. [Storage, backups and the optional Rust worker](docs/operations.md#storage-and-recovery)
 
-See the [Roman tools guide](docs/roman-tools.md) for the public organization inventory, viewing workflows and telemetry options.
+## Tools
+
+| Tool | What your assistant can do |
+| --- | --- |
+| `search_archive` | Search public Roman WFI observations and record returned metadata. |
+| `read_ledger` | Read recent searches and shared notes. |
+| `write_ledger` | Append a finding, caveat or follow-up linked to a search. |
+| `request_data` | Queue a catalog and reuse existing jobs for the same file set. |
+| `list_requests` | Check requests, job IDs and transfer status. |
+| `query_data` | Summarize metadata or sample a staged local catalog with DuckDB. |
+| `roman_filter` | Look up detector-specific band edges and modeled effective area. |
+| `measure_motion` | Measure attitude scatter from five public telemetry channels. |
+| `compare_catalogs` | Compare two staged catalogs across detector regions and selection cuts. |
+| `roman_cutout` | Inspect calibrated pixels around one or two catalog labels. |
+
+## Research and development
+
+- [Roman sources and licenses](src/skylog/upstream/NOTICE.md) · [Upstream project guide](docs/roman-tools.md)
+- [Reproduce H-001](research/h001/README.md) · [Transfer benchmarks](docs/benchmark.md)
+- [Contributing](CONTRIBUTING.md) · [Report a bug or propose a study](https://github.com/whoynes/skylog-mcp/issues/new/choose) · [Security](SECURITY.md)
+
+Skylog is an independent, experimental project. NASA and STScI do not maintain it. Scientific results require independent validation.
+
+## License
+
+Skylog's original code is [MIT licensed](LICENSE). Bundled third-party code and reference data retain their [upstream terms](src/skylog/upstream/NOTICE.md). Credit the original archive when using Roman observations.
