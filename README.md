@@ -93,8 +93,8 @@ Stop the local database with `uv run --locked python scripts/local.py stop`. Run
 | `survey_region` | [Compare sky coverage](docs/region-survey.md) across imaging filters and estimate skycell catalog bytes without queuing transfers. |
 | `read_ledger` | Read recent searches and filter notes by a literal keyword such as a hypothesis ID. |
 | `write_ledger` | Append a finding, caveat or follow-up linked to a search. |
-| `request_region` | [Request a skycell region](docs/region-survey.md) with a byte limit. Reserve quota for the complete selection or queue nothing. |
 | `request_data` | Queue a catalog and reuse existing jobs for the same file set. |
+| `request_region` | [Request a skycell region](docs/region-survey.md) with a byte limit. Reserve quota for the complete selection or queue nothing. |
 | `cache_status` | Check catalog quota, reservations and largest staged jobs before requesting data. |
 | `preview_cache_eviction` | [Preview local catalog space](docs/operations.md#preview-cache-eviction) and check sharing and checksums without deleting files. |
 | `list_requests` | Check requests, job IDs and transfer status. |
