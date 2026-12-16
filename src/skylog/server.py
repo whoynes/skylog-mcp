@@ -5,8 +5,11 @@ from typing import Any, Literal
 
 import psycopg
 from mcp.server.fastmcp import FastMCP
+from pydantic import StrictFloat, StrictInt
 
 from . import analytics, ledger, research, retrieval, roman
+from .catalog import CatalogInputError
+from .selection import CatalogSelection
 
 
 def build(url: str, agent: str):
@@ -31,6 +34,8 @@ def build(url: str, agent: str):
             raise ValueError(
                 "Unknown file set or search request. Search the archive first."
             ) from None
+        except CatalogInputError as exc:
+            raise ValueError(str(exc)) from None
         except ValueError:
             # Do not echo arbitrary upstream error text or signed URLs.
             raise ValueError(
@@ -124,19 +129,33 @@ def build(url: str, agent: str):
         report: Literal["summary", "exposures", "catalog"] = "summary",
         detector: str | None = None,
         file_set: str | None = None,
-        limit: int = 10,
+        limit: StrictInt = 10,
+        selection: CatalogSelection | None = None,
     ) -> dict[str, Any]:
-        """Summarize collected metadata, list exposures, or sample a staged local catalog by file_set. Limit 1–20."""
+        """Summarize exposures or sample a staged local catalog. Limit 1–20.
+        For report="catalog" supply file_set and optionally selection with cone
+        (ICRS ra, dec in degrees and radius_arcmin), flag_masks to exclude,
+        inclusive cuts and output columns. Counts cover the full catalog.
+        """
 
         def execute(db):
             bounded(limit)
             if report == "catalog":
-                from .catalog import catalog_report
+                from .catalog import catalog_report, staged_catalog
+                from .selection import select_sources
 
-                if not file_set or detector:
+                if not file_set or detector is not None:
                     raise ValueError("Supply file_set only")
+                if selection is not None:
+                    path, metadata = staged_catalog(db, file_set)
+                    return {
+                        "file_set": file_set,
+                        "input": metadata,
+                        "coordinates": "Catalog ra, dec assumed ICRS degrees",
+                        **select_sources(path, selection, limit),
+                    }
                 return catalog_report(db, file_set=file_set, limit=limit)
-            if file_set is not None:
+            if file_set is not None or selection is not None:
                 raise ValueError("file_set is only for catalog queries")
             return {
                 "rows": analytics.analyze(
@@ -145,6 +164,23 @@ def build(url: str, agent: str):
             }
 
         return invoke("query_data", execute)
+
+    @server.tool()
+    def match_catalogs(
+        first: str, second: str, radius_arcsec: StrictFloat, limit: StrictInt = 10
+    ) -> dict[str, Any]:
+        """Match two staged local file sets in different imaging filters by sky
+        position within (0, 60] arcsec. Report unique, ambiguous and unmatched
+        detections with 1–20 examples per group at most. No motion or quality cuts.
+        """
+        from .catalog import matched_catalogs
+
+        return invoke(
+            "match_catalogs",
+            lambda db: matched_catalogs(
+                db, first, second, radius_arcsec, bounded(limit)
+            ),
+        )
 
     research.register(server, invoke)
     return server

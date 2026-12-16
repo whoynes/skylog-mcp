@@ -69,6 +69,7 @@ def test_club(conn, tmp_path, monkeypatch):
                 "read_ledger",
                 "list_requests",
                 "compare_catalogs",
+                "match_catalogs",
                 "measure_motion",
                 "roman_filter",
                 "roman_cutout",
@@ -120,3 +121,117 @@ def test_club(conn, tmp_path, monkeypatch):
         conn.execute("SELECT count(*) FROM tool_log WHERE NOT succeeded").fetchone()[0]
         == 1
     )
+
+
+def test_staged_catalog_tools(conn, tmp_path):
+    import hashlib
+
+    from skylog import ledger
+
+    schema = conn.execute("SHOW search_path").fetchone()[0]
+    inputs = [
+        ("blue", "F106", [(1, 359.9999, 0, 0, 10), (2, 1, 0, 1, 30), (3, 0, 0, 2, 9)]),
+        ("red", "F158", [(4, 0.00001, 0, 0, 7), (5, 1, 0, 0, 30), (6, 5, 0, 0, 9)]),
+        ("other", "F158", [(7, 0, 0, 0, 9)]),
+        ("spectrum", "GRISM", [(8, 0, 0, 0, 9)]),
+        ("unknown", "F999", [(9, 0, 0, 0, 9)]),
+    ]
+    search_id = ledger.record_search(
+        conn,
+        agent="fixture",
+        criteria={},
+        results=[
+            {"fileSetName": name, "optical_element": band} for name, band, _ in inputs
+        ],
+    )
+    cache = tmp_path / "sha256"
+    cache.mkdir()
+    paths = {}
+    for name, _, rows in inputs:
+        source = tmp_path / name
+        with duckdb.connect() as db:
+            db.execute(
+                "CREATE TABLE cat(label INT, ra DOUBLE, dec DOUBLE, image_flags INT, det_significance DOUBLE)"
+            )
+            db.executemany("INSERT INTO cat VALUES (?, ?, ?, ?, ?)", rows)
+            db.execute("COPY cat TO ? (FORMAT PARQUET)", [str(source)])
+        digest = hashlib.sha256(source.read_bytes()).hexdigest()
+        path = paths[name] = source.rename(cache / digest)
+        conn.execute(
+            "INSERT INTO retrieval_jobs(file_set,status,size_bytes,uri,sha256) "
+            "VALUES (%s,'staged',%s,%s,%s)",
+            (name, path.stat().st_size, path.as_uri(), digest),
+        )
+
+    async def exercise():
+        async with client("analyst", schema, tmp_path) as session:
+            tools = {
+                tool.name: tool.inputSchema
+                for tool in (await session.list_tools()).tools
+            }
+            assert "selection" in tools["query_data"]["properties"]
+            assert "radius_arcsec" in tools["match_catalogs"]["required"]
+            query = {"report": "catalog", "file_set": "blue", "limit": 1}
+            legacy = await call(session, "query_data", **query)
+            assert set(legacy) == {"file_set", "count", "sample"}
+            assert legacy["count"] == 3
+            selection = {
+                "cone": {"ra": 0, "dec": 0, "radius_arcmin": 1},
+                "flag_masks": {"image_flags": 2},
+                "cuts": [{"column": "det_significance", "min": 10}],
+                "columns": ["label", "image_flags"],
+            }
+            result = await call(session, "query_data", **query, selection=selection)
+            assert result["sample"] == [{"label": 1, "image_flags": 0}]
+            assert result["count"] == 1 and result["total_count"] == 3
+            assert result["input"]["sha256"] == paths["blue"].name
+            assert result["input"]["search_id"] == search_id
+            assert "uri" not in result["input"]
+            match = {"first": "blue", "second": "red", "radius_arcsec": 0.5, "limit": 1}
+            pairs = await call(session, "match_catalogs", **match)
+            assert pairs["inputs"]["second"]["optical_element"] == "F158"
+            assert pairs["counts"]["matched_pairs"] == 1
+            assert pairs["counts"]["first"]["ambiguous"] == 2
+            assert pairs["counts"]["second"]["unmatched"] == 1
+            assert pairs["samples"]["matched"][0]["first"]["label"] == 2
+            for values in (
+                {"selection": selection},
+                dict(query, selection={"columns": ["ra; DROP TABLE events"]}),
+                dict(
+                    query, selection={"cone": {"ra": 360, "dec": 0, "radius_arcmin": 1}}
+                ),
+                dict(query, selection={"columns": ["psf_flags"]}),
+                dict(query, selection={"flag_masks": {"image_flags": -1}}),
+            ):
+                assert (await session.call_tool("query_data", values)).isError
+            for change in (
+                {"first": "other"},
+                {"first": "spectrum"},
+                {"first": "unknown"},
+                {"radius_arcsec": True},
+                {"limit": True},
+                {"first": "red"},
+                {"first": "missing"},
+                {"radius_arcsec": 0},
+                {"limit": 21},
+            ):
+                assert (
+                    await session.call_tool("match_catalogs", match | change)
+                ).isError
+            missing = await session.call_tool(
+                "query_data", dict(query, selection={"columns": ["psf_flags"]})
+            )
+            assert missing.isError and "psf_flags" in str(missing.content)
+            path = paths["blue"]
+            path.write_bytes(b"x" * path.stat().st_size)
+            for tool, args in (
+                ("query_data", dict(query, selection=selection)),
+                ("match_catalogs", match),
+            ):
+                failure = await session.call_tool(tool, args)
+                assert failure.isError and str(tmp_path) not in str(failure.content)
+
+    asyncio.run(exercise())
+    assert conn.execute(
+        "SELECT count(*) FROM retrieval_jobs WHERE status='staged'"
+    ).fetchone() == (5,)

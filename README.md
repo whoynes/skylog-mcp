@@ -29,7 +29,7 @@ uv run --locked python scripts/local.py setup
 uv run --locked python scripts/check_local.py
 ```
 
-Expect **Connected to Skylog. Ledger readable. 10 tools available.** Setup starts PostgreSQL 17 on a random loopback port, generates a local password, applies migrations and prints client configuration. Your existing database stays separate. No model API key or AWS account is required by Skylog.
+Expect **Connected to Skylog. Ledger readable.** followed by the installed tool count and names. Setup starts PostgreSQL 17 on a random loopback port, generates a local password, applies migrations and prints client configuration. Your existing database stays separate. No model API key or AWS account is required by Skylog.
 
 Already have PostgreSQL? [Use your own database](docs/operations.md). Review [security and data access](SECURITY.md) before connecting an agent.
 
@@ -94,7 +94,8 @@ Stop the local database with `uv run --locked python scripts/local.py stop`. Run
 | `write_ledger` | Append a finding, caveat or follow-up linked to a search. |
 | `request_data` | Queue a catalog and reuse existing jobs for the same file set. |
 | `list_requests` | Check requests, job IDs and transfer status. |
-| `query_data` | Summarize metadata or sample a staged local catalog with DuckDB. |
+| `query_data` | Summarize exposures or [filter a staged catalog](docs/catalog-analysis.md) by cone, flag masks and numeric cuts with rejection counts. |
+| `match_catalogs` | Match two staged imaging filters by sky position and inspect separations, ambiguous matches and unmatched sources. |
 | `roman_filter` | Look up detector-specific band edges and modeled effective area. |
 | `measure_motion` | Measure attitude scatter from five public telemetry channels. |
 | `compare_catalogs` | Compare two staged catalogs across detector regions and selection cuts. |
