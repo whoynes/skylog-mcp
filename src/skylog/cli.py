@@ -18,8 +18,16 @@ def main(argv=None):
     search = commands.add_parser(
         "search", help="Search MAST and record a successful response"
     )
-    search.add_argument("--program", type=int, required=True)
+    search.add_argument("--program", type=int)
+    search.add_argument("--ra", type=float)
+    search.add_argument("--dec", type=float)
+    search.add_argument("--radius-arcmin", type=float)
+    search.add_argument("--visit-after", help="UTC visit start after YYYY-MM-DD")
     search.add_argument("--agent", required=True)
+    search.add_argument(
+        "--dataset-category", choices=("detector", "skycell"), default="detector"
+    )
+    search.add_argument("--offset", type=int, default=0, help="Skip this many matches")
     search.add_argument("--detector")
     search.add_argument("--filter", dest="optical_element")
     search.add_argument("--limit", type=int, default=5)
@@ -55,6 +63,12 @@ def main(argv=None):
             params = roman.criteria(
                 args.program,
                 detector=args.detector,
+                dataset_category=args.dataset_category,
+                offset=args.offset,
+                ra=args.ra,
+                dec=args.dec,
+                radius_arcmin=args.radius_arcmin,
+                visit_after=args.visit_after,
                 optical_element=args.optical_element,
                 limit=args.limit,
             )

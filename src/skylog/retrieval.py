@@ -194,3 +194,33 @@ def retry(conn: Any, *, job_id: int) -> None:
         )
         if cur.rowcount != 1:
             raise ValueError("job is not failed")
+
+
+def cache_status(conn, *, limit: int, quota: int) -> dict:
+    """Use the same job accounting as reserve, once per job regardless of requests."""
+    if quota < 0 or not 1 <= limit <= 20:
+        raise ValueError("Invalid cache quota or report limit")
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            """
+            SELECT count(*) FILTER (WHERE status='queued') AS queued_jobs,
+                   count(*) FILTER (WHERE status='staged') AS staged_jobs,
+                   coalesce(sum(size_bytes) FILTER (WHERE status='staged'),0)::bigint AS staged_bytes,
+                   coalesce(sum(reserved_bytes) FILTER (WHERE status='running'),0)::bigint AS reserved_bytes,
+                   coalesce((SELECT json_agg(item) FROM (
+                       SELECT file_set, size_bytes FROM retrieval_jobs
+                       WHERE status='staged' ORDER BY size_bytes DESC, id LIMIT %s
+                   ) item), '[]'::json) AS largest
+            FROM retrieval_jobs
+        """,
+            (limit,),
+        )
+        result = cur.fetchone()
+    result["quota_bytes"] = quota
+    result["remaining_bytes"] = max(
+        0, quota - result["staged_bytes"] - result["reserved_bytes"]
+    )
+    result["scope"] = (
+        "Committed catalog jobs only. An active work-once transfer may still look queued until commit. Excludes images, exports and database storage."
+    )
+    return result

@@ -97,6 +97,10 @@ def staged_catalog(conn, file_set: str) -> tuple[Path, dict]:
             "Local catalog verification failed. Check for S3 storage, missing files or a checksum mismatch."
         ) from None
     del job["uri"]
+    job["metadata_scope"] = (
+        "Latest search only. The staged digest identifies the bytes. "
+        "Their calibration and archive revision are unverified."
+    )
     return path, job
 
 

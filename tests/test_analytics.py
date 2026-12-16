@@ -83,3 +83,29 @@ def test_parquet_roundtrip(tmp_path):
         .fetchone()
     )
     assert got == (3, 7.0)
+
+
+def test_export_preserves_skycell_and_visit_context(tmp_path):
+    import duckdb
+
+    path = tmp_path / "sky.parquet"
+    export_parquet(
+        [
+            {"fileSetName": "stack", "dataset_category": "skycell"},
+            {
+                "fileSetName": "spectrum",
+                "visit_id": "0001",
+                "visit_start_time": "2026-01-01",
+                "pa_aperture": 42.5,
+            },
+        ],
+        path,
+    )
+    with duckdb.connect() as db:
+        assert db.execute(
+            "SELECT dataset_category,visit_id,visit_start_time,pa_aperture FROM read_parquet(?) ORDER BY fileSetName",
+            [str(path)],
+        ).fetchall() == [
+            ("detector", "0001", "2026-01-01", 42.5),
+            ("skycell", None, None, None),
+        ]

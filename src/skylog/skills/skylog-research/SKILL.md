@@ -15,8 +15,11 @@ For changed files, compare the current link with the pinned method and explain a
 
 ## Collect evidence
 
-- For follow-ups use read_ledger and list_requests. Recent searches show only a sample of matches. Absence from that sample cannot establish novelty.
+- For follow-ups search read_ledger with a literal keyword such as a hypothesis ID. This filters notes only. Check list_requests and cache_status before transfers. Direct downloads and image reads fall outside the catalog quota. Recent searches show only a sample of matches. Absence from that sample cannot establish novelty.
 - Use search_archive for bounded program, detector and filter queries. Preserve search_id, fileSetName, visit, footprint, guide mode, exposure time, truncation and calibration. Use roman_filter for detector-specific bandpass and modeled peak effective area.
+- To search across programs supply ra and dec in ICRS degrees with radius_arcmin up to 30. For detector visits, visit_after is a UTC start date, not a release watermark. Check footprints and deduplicate pages.
+- For slitless spectroscopy search optical_element="GRISM" and compare visit_id and pa_aperture. Skylog returns metadata only. Check trace coverage, contamination, wavelength calibration and repeatability across orientations before interpreting lines. Preserve non-detections. Never infer a redshift from the footprint.
+- For deeper stacked catalogs use search_archive with dataset_category="skycell", program and optical_element. Omit detector. Start at offset=0 and advance by limit (up to 20) until a short page. Preserve each search_id and deduplicate fileSetName across pages. Match footprints across filters and check depth per tile. Stacks can reuse the same exposures. Keep them out of detector comparisons, cutouts and motion tests.
 - Use measure_motion on a known exposure for public attitude telemetry. Quaternion scatter includes roll. Unguided observations can differ in motion. Treat missing samples as missing evidence.
 - For query_data report="catalog" use selection to count sources inside a cone, exclude flag bits and apply numeric cuts. Keep the digest, normalized selection, denominator and first-failure counts. Compare alternative masks. Check product units and flag definitions before interpretation.
 - Use match_catalogs with two staged imaging filters and an explicit radius_arcsec. It uses the full catalogs independently of query_data cuts. Report ambiguous and unmatched fractions, compare radii and check registration, motion, crowding, depth and coverage before claiming an association.

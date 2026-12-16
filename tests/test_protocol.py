@@ -69,6 +69,7 @@ def test_club(conn, tmp_path, monkeypatch):
                 "read_ledger",
                 "list_requests",
                 "preview_cache_eviction",
+                "cache_status",
                 "compare_catalogs",
                 "match_catalogs",
                 "measure_motion",
@@ -103,11 +104,22 @@ def test_club(conn, tmp_path, monkeypatch):
         async with client("reviewer", schema, tmp_path) as reviewer:
             log = await call(reviewer, "read_ledger")
             assert log["notes"][0]["agent"] == "scout"
+            await call(reviewer, "write_ledger", note="Another entry")
+            filtered = await call(reviewer, "read_ledger", keyword="VERIFY", limit=1)
+            assert filtered["notes"] == log["notes"]
+            assert (await call(reviewer, "read_ledger", keyword="%"))["notes"] == []
             await call(reviewer, "request_data", file_set="example", purpose="confirm")
             assert (await call(reviewer, "query_data"))["rows"][0][
                 "exposure_count"
             ] == 1
             worker.run_once(conn)
+            status = await call(reviewer, "cache_status")
+            assert status["staged_bytes"] == path.stat().st_size
+            assert status["largest"][0]["file_set"] == "example"
+            assert (
+                status["remaining_bytes"]
+                == status["quota_bytes"] - status["staged_bytes"]
+            )
             assert worker.run_once(conn) == {"status": "idle"}
             preview = await call(
                 reviewer, "preview_cache_eviction", file_sets=["example"]
@@ -131,6 +143,96 @@ def test_club(conn, tmp_path, monkeypatch):
         conn.execute("SELECT count(*) FROM tool_log WHERE NOT succeeded").fetchone()[0]
         == 2
     )
+
+
+def test_skycell_search_and_request(conn, tmp_path, monkeypatch):
+    schema = conn.execute("SHOW search_path").fetchone()[0]
+    monkeypatch.setattr(
+        sys.modules[__name__],
+        "BOOT",
+        """
+from skylog import roman, server
+def search(params):
+    assert params["dataset_category"] == "skycell" and params["offset"] == 20
+    return [{"fileSetName":"tile","detector":None,"dataset_category":"skycell"}]
+roman.search = search
+server.main()
+""",
+    )
+
+    async def exercise():
+        async with client("mapper", schema, tmp_path) as session:
+            args = {
+                "program": 1061,
+                "dataset_category": "skycell",
+                "optical_element": "F158",
+                "limit": 20,
+                "offset": 20,
+            }
+            result = await call(session, "search_archive", **args)
+            key = result["results"][0]["fileSetName"]
+            page = (await call(session, "read_ledger"))["searches"][0]
+            assert page["id"] == result["search_id"]
+            assert page["criteria"] == {
+                "mission": "roman_wfi",
+                "sort_by": "fileSetName",
+                **args,
+            }
+            request = await call(session, "request_data", file_set=key, purpose="test")
+            assert request["file_set"] == "tile"
+            assert (await call(session, "query_data"))["rows"] == []
+            invalid = await session.call_tool(
+                "search_archive", dict(args, detector="WFI01")
+            )
+            assert invalid.isError
+            assert len((await call(session, "read_ledger"))["searches"]) == 1
+
+    asyncio.run(exercise())
+
+
+def test_grism_search_only(conn, tmp_path, monkeypatch):
+    schema = conn.execute("SHOW search_path").fetchone()[0]
+    monkeypatch.setattr(
+        sys.modules[__name__],
+        "BOOT",
+        """
+from skylog import roman, server
+def search(params):
+    assert params["radius"] == 1 and "program" not in params
+    assert params["visit_start_time"] == ">2026-10-26"
+    return [{"fileSetName":"spectrum","optical_element":"GRISM","pa_aperture":104.86}]
+roman.search = search
+server.main()
+""",
+    )
+
+    async def exercise():
+        async with client("spectra", schema, tmp_path) as session:
+            result = await call(
+                session,
+                "search_archive",
+                ra=52.48,
+                dec=-52.58,
+                radius_arcmin=1,
+                visit_after="2026-10-26",
+                optical_element="GRISM",
+            )
+            assert result["results"][0]["pa_aperture"] == 104.86
+            assert (
+                await session.call_tool(
+                    "request_data", {"file_set": "spectrum", "purpose": "test"}
+                )
+            ).isError
+            assert (
+                await session.call_tool(
+                    "request_data", {"file_set": " spectrum ", "purpose": "test"}
+                )
+            ).isError
+            status = await call(session, "cache_status")
+            assert status["queued_jobs"] == 0 and status["largest"] == []
+            assert (await session.call_tool("cache_status", {"limit": 21})).isError
+
+    asyncio.run(exercise())
 
 
 def test_staged_catalog_tools(conn, tmp_path):

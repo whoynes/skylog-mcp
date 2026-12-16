@@ -24,6 +24,8 @@ def exposure(conn, file_set):
     ).fetchone()
     if not row:
         raise ValueError("Unknown observation")
+    if row[0].get("dataset_category") == "skycell":
+        raise ValueError("Choose a single detector exposure.")
     return row[0]
 
 

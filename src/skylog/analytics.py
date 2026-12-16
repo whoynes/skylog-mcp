@@ -27,6 +27,10 @@ _COLUMNS = (
     "program",
     "ArchiveFileID",
     "s_region",
+    "dataset_category",
+    "visit_id",
+    "visit_start_time",
+    "pa_aperture",
 )
 
 
@@ -54,6 +58,9 @@ def _rows(rows: list[dict]) -> list[tuple[Any, ...]]:
             if isinstance(value, float) and not math.isfinite(value):
                 value = None
             values.append(value)
+        values[_COLUMNS.index("dataset_category")] = (
+            row.get("dataset_category") or "detector"
+        )
         if values[1] is not None and (
             not isinstance(values[1], str) or not _DETECTOR.fullmatch(values[1].upper())
         ):
@@ -73,12 +80,14 @@ def _connection(data: list[tuple[Any, ...]]) -> duckdb.DuckDBPyConnection:
           fileSetName VARCHAR, detector VARCHAR, productLevel VARCHAR,
           optical_element VARCHAR, exposure_time DOUBLE,
           exposure_start_time VARCHAR, exposure_end_time VARCHAR,
-          program BIGINT, ArchiveFileID VARCHAR, s_region VARCHAR
+          program BIGINT, ArchiveFileID VARCHAR, s_region VARCHAR,
+          dataset_category VARCHAR, visit_id VARCHAR, visit_start_time VARCHAR, pa_aperture DOUBLE
         )"""
     )
     if data:
         conn.executemany(
-            "INSERT INTO observations VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", data
+            "INSERT INTO observations VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            data,
         )
     return conn
 
