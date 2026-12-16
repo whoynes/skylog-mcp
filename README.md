@@ -8,7 +8,7 @@ At 11, [Nancy Grace Roman](https://science.nasa.gov/mission/roman-space-telescop
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776ab)](pyproject.toml)
 [![MCP stdio](https://img.shields.io/badge/MCP-stdio-087e75)](#connect-your-assistant)
 
-[Quickstart](#quickstart) · [Tools](#tools) · [Worked example](research/h001/README.md) · [Operations](docs/operations.md) · [Contributing](CONTRIBUTING.md)
+[Quickstart](#quickstart) · [Tools](#tools) · [First search](#run-a-live-search) · [Operations](docs/operations.md) · [Contributing](CONTRIBUTING.md)
 
 ![Roman WFI Galactic bulge field with a 35 by 35 pixel inset around catalog labels 1771 and 2176](docs/assets/bulge.png)
 
@@ -16,23 +16,13 @@ At 11, [Nancy Grace Roman](https://science.nasa.gov/mission/roman-space-telescop
 
 <!-- Demo video goes here. Keep the still and the text walkthrough accessible. -->
 
-## Try a real result
+## Quickstart
 
-Why did two exposures of the same field yield different source counts? Replay the saved measurements with Python 3.11+ and no other dependencies.
+Skylog runs locally over [Model Context Protocol](https://modelcontextprotocol.io/) stdio. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and [Docker with Compose v2](https://docs.docker.com/compose/install/). Then run
 
 ```sh
 git clone https://github.com/whoynes/skylog-mcp.git
 cd skylog-mcp
-python3 examples/replay.py
-```
-
-The higher-motion exposure had **26.8% fewer detections** in the detector interior. At detection significance ≥10 it had **45.9% more**. The reversal is why the [investigation](research/h001/README.md) reports both cuts and leaves the cause open.
-
-## Quickstart
-
-Skylog runs locally over [Model Context Protocol](https://modelcontextprotocol.io/) stdio. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and [Docker with Compose v2](https://docs.docker.com/compose/install/). From the cloned repository, run
-
-```sh
 uv run --locked python scripts/local.py setup
 uv run --locked python scripts/check_local.py
 ```
@@ -60,11 +50,22 @@ Your assistant searches MAST through Skylog. PostgreSQL keeps a shared record of
 
 1. Copy the generated TOML into your Codex configuration, or merge the JSON entry into a client that supports local `mcpServers`. The command uses absolute paths. Reprint it with `uv run --locked python scripts/local.py config`.
 2. Restart the client. If it offers timeouts, allow 180 seconds for a cold image request.
-3. Ask your assistant to run a small search.
+
+### Run a live search
+
+Paste this into your connected assistant.
 
 > Use Skylog to search Roman program 1054, detector WFI01, filter F146. Return two observations. Compare guide mode, truncation and exposure time. Give me the search ID and file set names. Leave the transfer queue unchanged.
 
-For a complete walk-through, [inspect a pair of sources](docs/bulge.md).
+Or run the same MCP search from the terminal.
+
+```sh
+uv run --locked python scripts/check_local.py --search
+```
+
+Skylog calls `search_archive` against MAST and records the search in your local ledger. You’ll get a search ID and up to two file sets. A `MaxResultsWarning` means more observations may match the query. No images or catalogs are downloaded.
+
+[Inspect a pair of sources](docs/bulge.md) when you’re ready to look at pixels.
 
 ### Research skill
 
