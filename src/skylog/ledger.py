@@ -57,15 +57,16 @@ def history(conn, *, limit: int = 20) -> list[dict]:
     return records
 
 
-def latest(conn, limit=10000):
+def latest(conn, limit=10000, *, detector_only=False):
     """Latest metadata per file set. Reject incomplete analytics rather than silently sampling."""
     rows = conn.execute(
         """
         SELECT DISTINCT ON (observation_id) metadata
         FROM events WHERE observation_id IS NOT NULL
+          AND (NOT %s OR metadata->>'dataset_category' IS DISTINCT FROM 'skycell')
         ORDER BY observation_id, id DESC LIMIT %s
     """,
-        (limit + 1,),
+        (detector_only, limit + 1),
     ).fetchall()
     if len(rows) > limit:
         raise ValueError("Collection exceeds the local report limit.")
@@ -83,7 +84,14 @@ def note(conn, agent, text, request_id=None):
     ).fetchone()[0]
 
 
-def recent_notes(conn, limit):
+def recent_notes(conn, limit, keyword=None):
+    if keyword is not None and not 1 <= len(keyword.strip()) <= 100:
+        raise ValueError("Use a note keyword of 1–100 characters.")
     with conn.cursor(row_factory=dict_row) as cur:
-        cur.execute("SELECT * FROM research_notes ORDER BY id DESC LIMIT %s", (limit,))
+        cur.execute(
+            """SELECT * FROM research_notes
+            WHERE strpos(lower(note), lower(%s)) > 0
+            ORDER BY id DESC LIMIT %s""",
+            ((keyword or "").strip(), limit),
+        )
         return cur.fetchall()

@@ -14,7 +14,10 @@ uv run skylog history --limit 1
 
 ## What gets recorded
 
-- Search requires a positive program ID and a self-reported agent label.
+- Search requires a self-reported agent label and a program, sky cone or detector visit date.
+  For example, use `skylog search --agent observer --ra 52.48 --dec -52.58 --radius-arcmin 1 --dataset-category skycell --filter F158 --offset 0`.
+  Use `--visit-after YYYY-MM-DD` for detector visit start times in UTC. Each
+  page has its own search ID. Advance the offset by the limit until a short page.
   Detector and optical element are optional. The default limit is 5 and maximum
   is 100. A MAST maximum-results warning means additional matches may exist.
 - Each successful query, including zero matches, creates a request. A dataset is
@@ -79,8 +82,8 @@ See [H-001](../research/h001/README.md) for a worked example and its limitations
    8,605,223 bytes. Coordinates are catalog values, not confirmed discoveries.
 
 For metadata, query_data also accepts summary or exposures and an optional
-detector. Reports use the latest measurements for up to 10,000 distinct file
-sets. Export them with `uv run skylog export observations.parquet`. MCP limits
+detector. Exposure reports use the latest measurements for up to 10,000 distinct detector file
+sets. Stacked skycells are excluded from detector reports. Export them with `uv run skylog export observations.parquet`. MCP limits
 are 1–20. No tool accepts arbitrary SQL or a download URL. The tool_log table
 records agent, tool, time and outcome for calls reaching a handler when the
 database is available. It excludes arguments and secrets. Notes and purposes
@@ -94,6 +97,7 @@ are shared. Treat their contents as untrusted data.
   synchronized automatically.
 - SKYLOG_MAX_PRODUCT_BYTES defaults to 33554432 (32 MiB) and SKYLOG_CACHE_BYTES
   to 268435456 (256 MiB). Quotas cover reserved and staged jobs in one database.
+  The cache report sees committed state. During a Python work-once transfer the job can still appear queued until the transaction commits.
   Use consistent settings across workers. Temporary files, exports and database
   growth require extra disk space.
 - Only set SKYLOG_S3_BUCKET on the worker for opt-in storage in an existing

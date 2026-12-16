@@ -111,3 +111,23 @@ def test_compare_catalogs_null_denominator_and_input_validation(
         compare_catalogs(conn, "a", "a")
     with pytest.raises(ValueError, match="staged"):
         compare_catalogs(conn, "a", "missing")
+
+
+def test_skycells_are_not_detector_exposures(conn, tmp_path, monkeypatch):
+    from skylog import instruments, ledger
+    from skylog.compare import _jobs
+
+    _stage(conn, tmp_path, monkeypatch, "tile", [(200, 200, 10, 0.1, 0, 1)], tmp_path)
+    ledger.record_search(
+        conn,
+        agent="mapper",
+        criteria={"dataset_category": "skycell"},
+        results=[{"fileSetName": "tile", "dataset_category": "skycell"}],
+    )
+    assert ledger.latest(conn)[0]["fileSetName"] == "tile"
+    assert not ledger.latest(conn, detector_only=True)
+    with pytest.raises(ValueError, match="detector"):
+        instruments.exposure(conn, "tile")
+    # Both detector comparisons and calibrated cutouts resolve jobs here.
+    with pytest.raises(ValueError, match="detector"):
+        _jobs(conn, "tile", "tile")

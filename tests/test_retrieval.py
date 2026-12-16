@@ -11,6 +11,11 @@ def test_enqueue_claim_reserve_finish(conn):
     job = claim(conn)
     assert job and job["file_set"] == file_set
     assert reserve(conn, job_id=job["id"], size=12, max_bytes=100, quota_bytes=100)
+    from skylog.retrieval import cache_status
+
+    status = cache_status(conn, limit=1, quota=100)
+    assert status["reserved_bytes"] == 12 and status["remaining_bytes"] == 88
+    assert status["staged_bytes"] == 0 and status["largest"] == []
     finish(
         conn,
         job_id=job["id"],

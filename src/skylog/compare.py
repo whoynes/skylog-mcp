@@ -133,6 +133,10 @@ def _jobs(conn, first: str, second: str) -> dict[str, dict[str, Any]]:
             SELECT file_set, uri, sha256, size_bytes
             FROM retrieval_jobs
             WHERE file_set IN (%s, %s) AND status = 'staged'
+              AND NOT EXISTS (
+                SELECT 1 FROM events WHERE observation_id = retrieval_jobs.file_set
+                AND metadata->>'dataset_category' = 'skycell'
+              )
             """,
             (first, second),
         )
@@ -140,7 +144,7 @@ def _jobs(conn, first: str, second: str) -> dict[str, dict[str, Any]]:
     jobs = {row["file_set"]: row for row in rows}
     missing = [name for name in (first, second) if name not in jobs]
     if missing:
-        raise ValueError("both file sets must be known and staged")
+        raise ValueError("both file sets must be known and staged detector exposures")
     return jobs
 
 

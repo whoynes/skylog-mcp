@@ -3,7 +3,8 @@ import hashlib
 import duckdb
 import pytest
 
-from skylog.catalog import catalog_report
+from skylog import ledger
+from skylog.catalog import catalog_report, staged_catalog
 
 
 def test_catalog_report(conn, tmp_path, monkeypatch):
@@ -28,6 +29,16 @@ def test_catalog_report(conn, tmp_path, monkeypatch):
             (file_set, destination.stat().st_size, destination.as_uri(), digest),
         )
     report = catalog_report(conn, file_set=file_set, limit=1)
+    later = ledger.record_search(
+        conn,
+        agent="later",
+        criteria={},
+        results=[{"fileSetName": file_set, "crds_context": "new"}],
+    )
+    _, metadata = staged_catalog(conn, file_set)
+    assert metadata["sha256"] == digest and metadata["search_id"] == later
+    assert metadata["crds_context"] == "new"
+    assert "unverified" in metadata["metadata_scope"]
     assert report["count"] == 2
     assert report["sample"] == [{"label": 1, "ra": 3.0, "dec": 4.0}]
 
