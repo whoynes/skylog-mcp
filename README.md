@@ -4,6 +4,8 @@ At 11, [Nancy Grace Roman](https://science.nasa.gov/mission/roman-space-telescop
 
 **Skylog is a space club for the telescope that bears her name.** Ask an AI assistant to search the public Roman archive, zoom in on a pair of stars, or compare two exposures. Each search goes into a shared ledger so the next person can pick up where you left off.
 
+**Using Codex?** [Install the local desktop plugin](docs/plugin.md) for the research skill and all ten tools without editing client configuration. Already connected to Skylog? Keep your existing setup to use the same ledger.
+
 [![Tests](https://github.com/whoynes/skylog-mcp/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/whoynes/skylog-mcp/actions/workflows/test.yml)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776ab)](pyproject.toml)
 [![MCP stdio](https://img.shields.io/badge/MCP-stdio-087e75)](#connect-your-assistant)

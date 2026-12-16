@@ -15,3 +15,5 @@ Use [GitHub private vulnerability reporting](https://github.com/whoynes/skylog-m
 - Public searches, previews, science blocks and telemetry contact STScI services. Filter and motion checks contact GitHub for fixed public source files. Computation uses packaged code. Upstream changes require review.
 - Catalog quota limits exclude image reads, exports, previews and PostgreSQL. Each cold cutout may fetch up to 73 MB and require additional working memory and temporary storage. Restrict expensive tools and monitor disk use when running multiple agents.
 - S3 is optional with the standalone worker. Scope credentials to a dedicated private bucket. Keep public access blocked. The local quickstart disables S3.
+
+The [desktop plugin](docs/plugin.md) stores credentials, project ID and cache under `~/.local/share/skylog/desktop`. Its local PostgreSQL volume is shared across projects for the same OS user. Do not install it for mutually untrusted projects. Review the checkout before installation. The installer registers a local Codex marketplace and runs the bundled server with your user permissions. Removing the plugin preserves its ledger and local credentials.
