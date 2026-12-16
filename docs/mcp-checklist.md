@@ -45,7 +45,7 @@ Check repeatability across orientations and retain inconclusive results. A footp
 - [ ] **14** Resolve aliases to one coordinate record with a source and epoch.
 - [ ] **15** Search prior entries by object, cone, keyword and status with stable IDs.
   - [x] Search the full note history for a literal keyword, ignoring case. Return the most recent matching entries with IDs.
-- [ ] **17** Link corrections to the original entry and show both the current conclusion and history.
+- [x] **17** [Link corrections](ledger-corrections.md) to the original entry and show both the current conclusion and history.
 - [ ] **18** Generate a handoff with inputs, methods, rejected claims, missing controls and next test.
 - [ ] **20** Register a prediction and pass criteria before recording a test result. Preserve the timestamps.
 - [ ] **30** Count trials per dataset and label exploratory and confirmatory analyses.

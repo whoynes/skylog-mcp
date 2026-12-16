@@ -91,8 +91,8 @@ Stop the local database with `uv run --locked python scripts/local.py stop`. Run
 | --- | --- |
 | `search_archive` | Find exposures, including GRISM, or stacked skycells by program or sky position. Filter detector visits by date. |
 | `survey_region` | [Compare sky coverage](docs/region-survey.md) across imaging filters and estimate skycell catalog bytes without queuing transfers. |
-| `read_ledger` | Read recent searches and filter notes by a literal keyword such as a hypothesis ID. |
-| `write_ledger` | Append a finding, caveat or follow-up linked to a search. |
+| `read_ledger` | Read recent searches, filter notes by keyword or [follow a correction history](docs/ledger-corrections.md) from any note ID. |
+| `write_ledger` | Append a finding linked to a search or correct a current note using `supersedes_id`. |
 | `request_data` | Queue a catalog and reuse existing jobs for the same file set. |
 | `cache_status` | Check catalog quota, reservations and largest staged jobs before requesting data. |
 | `preview_cache_eviction` | [Preview local catalog space](docs/operations.md#preview-cache-eviction) and check sharing and checksums without deleting files. |

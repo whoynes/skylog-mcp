@@ -38,6 +38,7 @@ def test_portable_package(tmp_path):
             "uv.lock",
             "compose.yaml",
             "src/skylog/migrations/003_research.sql",
+            "src/skylog/migrations/005_note_corrections.sql",
             "src/skylog/upstream/wfi/LICENSE.txt",
             "src/skylog/upstream/jeff/LICENSE.txt",
         ):
