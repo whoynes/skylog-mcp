@@ -176,3 +176,23 @@ See the [Roman tools guide](roman-tools.md) for the public organization inventor
 The helper uses a random project ID stored alongside the password. Back up the ignored `.skylog/quickstart` directory and the database separately. Deleting the checkout can disconnect you from your Docker volume. Do not share the password, inspect logs publicly or commit local configuration. Run `uv run --locked python scripts/local.py stop` before moving the checkout. If you move it, recreate the Python environment and reprint the absolute client paths.
 
 For multiple agents using one quickstart ledger, set a distinct `SKYLOG_AGENT` in each client's server environment. The default is `observer`. For a second independent ledger, use a separate checkout or a separate PostgreSQL database.
+
+### Preview cache eviction
+
+Use `list_requests` to choose up to 20 file sets, then call
+`preview_cache_eviction` with `{"file_sets":["example-a","example-b"]}`.
+The preview runs locally and records the usual audit outcome. It never deletes
+files, changes a job, contacts S3 or releases quota.
+
+Only `candidate` rows contribute to `candidate_bytes`. Each requires a staged
+local file with matching URI, size and SHA-256. Multiple requests, a second
+job referencing the same digest or URI, or multiple hard links protect a file
+as `shared`. Unknown, non-staged, remote and unverified files contribute zero.
+Duplicate names count once. Verification has a 64 MiB budget in input order.
+A failed check may consume its full declared size. Try a smaller batch if the
+budget is exhausted. A single larger file cannot qualify through this tool.
+
+Review the snapshot with the operator. It covers one ledger and cannot see
+other projects using the same cache or concurrent readers. Logical file sizes
+may differ from disk space recovered. Keep the ledger and cache together.
+There is no eviction command. Never remove a file while its job is staged.

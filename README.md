@@ -93,6 +93,7 @@ Stop the local database with `uv run --locked python scripts/local.py stop`. Run
 | `read_ledger` | Read recent searches and shared notes. |
 | `write_ledger` | Append a finding, caveat or follow-up linked to a search. |
 | `request_data` | Queue a catalog and reuse existing jobs for the same file set. |
+| `preview_cache_eviction` | [Preview local catalog space](docs/operations.md#preview-cache-eviction) and check sharing and checksums without deleting files. |
 | `list_requests` | Check requests, job IDs and transfer status. |
 | `query_data` | Summarize exposures or [filter a staged catalog](docs/catalog-analysis.md) by cone, flag masks and numeric cuts with rejection counts. |
 | `match_catalogs` | Match two staged imaging filters by sky position and inspect separations, ambiguous matches and unmatched sources. |

@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import math
 import os
+import stat
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -25,8 +26,8 @@ def _cache_file(job: dict) -> Path:
     ):
         raise ValueError("staged job has an invalid sha256")
     root = Path(os.getenv("SKYLOG_CACHE_DIR", "~/.cache/skylog")).expanduser().resolve()
-    path = (root / "sha256" / digest.lower()).resolve()
-    if path.parent != (root / "sha256").resolve():
+    path = root / "sha256" / digest.lower()
+    if path.resolve() != path:
         raise ValueError("cache path escapes cache root")
     uri = job.get("uri")
     if not isinstance(uri, str) or urlparse(uri).scheme == "s3":
@@ -39,9 +40,28 @@ def _cache_file(job: dict) -> Path:
     if not path.is_file() or path.stat().st_size != size:
         raise ValueError("staged catalog is missing or has the wrong size")
     digestor = hashlib.sha256()
-    with path.open("rb") as source:
-        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+    # Bound reads even if a local writer grows or replaces the file. Compare
+    # the open descriptor with the final directory entry before trusting it.
+    with path.open("rb", buffering=0) as source:
+        before = os.fstat(source.fileno())
+        if not stat.S_ISREG(before.st_mode) or before.st_size != size:
+            raise ValueError("staged catalog changed before verification")
+        remaining = size
+        while remaining:
+            chunk = source.read(min(1024 * 1024, remaining))
+            if not chunk:
+                raise ValueError("staged catalog truncated during verification")
             digestor.update(chunk)
+            remaining -= len(chunk)
+        after = os.fstat(source.fileno())
+        if (
+            after.st_size != size
+            or before.st_mtime_ns != after.st_mtime_ns
+            or before.st_ctime_ns != after.st_ctime_ns
+            or not os.path.samestat(after, path.lstat())
+            or path.resolve() != path
+        ):
+            raise ValueError("staged catalog changed during verification")
     if digestor.hexdigest() != digest.lower():
         raise ValueError("staged catalog checksum does not match")
     return path
