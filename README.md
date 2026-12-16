@@ -90,6 +90,7 @@ Stop the local database with `uv run --locked python scripts/local.py stop`. Run
 | Tool | What your assistant can do |
 | --- | --- |
 | `search_archive` | Find exposures, including GRISM, or stacked skycells by program or sky position. Filter detector visits by date. |
+| `survey_region` | [Compare sky coverage](docs/region-survey.md) across imaging filters and estimate skycell catalog bytes without queuing transfers. |
 | `read_ledger` | Read recent searches and filter notes by a literal keyword such as a hypothesis ID. |
 | `write_ledger` | Append a finding, caveat or follow-up linked to a search. |
 | `request_data` | Queue a catalog and reuse existing jobs for the same file set. |
@@ -102,6 +103,12 @@ Stop the local database with `uv run --locked python scripts/local.py stop`. Run
 | `measure_motion` | Measure attitude scatter from five public telemetry channels. |
 | `compare_catalogs` | Compare two staged catalogs across detector regions and selection cuts. |
 | `roman_cutout` | Inspect calibrated pixels around one or two catalog labels. |
+
+### Check a field before downloading
+
+> Use `survey_region` to compare F106 and F158 skycells within one arcminute of RA 52.479167°, Dec −52.580556°. Set `budget_bytes=0`. Show the estimated bytes, missing footprints and overlap in each band. Leave the queue unchanged.
+
+[How to interpret coverage and costs](docs/region-survey.md) · [Independent numerical checks](docs/science-checks.md)
 
 ### Find spectra and imaging
 

@@ -63,6 +63,7 @@ def test_club(conn, tmp_path, monkeypatch):
         async with client("scout", schema, tmp_path) as scout:
             assert {t.name for t in (await scout.list_tools()).tools} == {
                 "search_archive",
+                "survey_region",
                 "request_data",
                 "query_data",
                 "write_ledger",
@@ -347,3 +348,100 @@ def test_staged_catalog_tools(conn, tmp_path):
     assert conn.execute(
         "SELECT count(*) FROM retrieval_jobs WHERE status='staged'"
     ).fetchone() == (5,)
+
+
+def test_region_over_stdio(conn, tmp_path, monkeypatch):
+    import hashlib
+
+    schema = conn.execute("SHOW search_path").fetchone()[0]
+    data = b"fixture"
+    digest = hashlib.sha256(data).hexdigest()
+    path = tmp_path / "sha256" / digest
+    path.parent.mkdir()
+    path.write_bytes(data)
+    conn.execute(
+        "INSERT INTO observations(observation_id) VALUES ('cached'),('reserved')"
+    )
+    conn.execute(
+        "INSERT INTO retrieval_jobs(file_set,status,uri,sha256,size_bytes) VALUES ('cached','staged',%s,%s,%s)",
+        (path.as_uri(), digest, len(data)),
+    )
+    conn.execute(
+        "INSERT INTO retrieval_jobs(file_set,status,reserved_bytes) VALUES ('reserved','running',10)"
+    )
+    monkeypatch.setattr(
+        sys.modules[__name__],
+        "BOOT",
+        """
+from skylog import roman, server, regions, worker
+regions._PAGE = 2
+def search(params):
+    band=params["optical_element"]
+    if band=="F062":
+        raise RuntimeError("private upstream detail")
+    keys={"F106":["cached","reserved","reserved","fresh"],"F158":["red"],"F087":[]}
+    return [{"fileSetName":name,"optical_element":band,"s_region":"CIRCLE ICRS 0 0 1",
+             "dataset_category":params["dataset_category"]}
+            for name in keys[band][params["offset"]:][:params["limit"]]]
+class Client:
+    def get_product_list(self,names,batch_size):
+        assert names == ["fresh","red"]
+        return [{"dataset":key,"filename":key+"_cat.parquet","access":"PUBLIC",
+                 "uri":key+"/"+key+"_cat.parquet","size":20} for key in names]
+worker.MastMissions=lambda mission:Client()
+roman.search=search
+server.main()
+""",
+    )
+
+    async def exercise():
+        async with client("coverage", schema, tmp_path) as session:
+            args = {
+                "ra": 0,
+                "dec": 0,
+                "radius_arcmin": 1,
+                "filters": ["f106", "F106", "F158"],
+            }
+            result = await call(session, "survey_region", **args, budget_bytes=50)
+            assert result["complete"] and result["unique_file_sets"] == 4
+            blue = result["filters"]["F106"]
+            assert len(blue["search_ids"]) == 3 and blue["duplicates"] == 1
+            assert blue["coverage"]["center_depth"] == 3
+            assert result["filters"]["F158"]["coverage"]["center_depth"] == 1
+            plan = result["plan"]
+            assert plan["eligible"] and plan["dry_run"]
+            assert plan["bytes"]["known_transfer"] == 50
+            assert plan["bytes"]["additional_quota"] == 40
+            assert plan["bytes"]["verified_cache_hits"] == len(data)
+            limited = await call(session, "survey_region", **args, budget_bytes=49)
+            assert limited["plan"]["blockers"] == ["caller_budget_exceeded"]
+            empty = await call(
+                session,
+                "survey_region",
+                **(args | {"filters": ["F087"]}),
+                budget_bytes=100,
+            )
+            assert empty["plan"]["blockers"] == ["empty_region"]
+            detector = await call(
+                session, "survey_region", **args, dataset_category="detector"
+            )
+            assert "plan" not in detector
+            for changes in (
+                {"filters": []},
+                {"filters": ["GRISM"]},
+                {"budget_bytes": -1},
+                {"filters": ["F106", "F062"]},
+                {"ra": True},
+                {"radius_arcmin": 31},
+                {"dataset_category": "detector", "budget_bytes": 1},
+            ):
+                error = await session.call_tool("survey_region", args | changes)
+                assert error.isError and "private upstream detail" not in str(
+                    error.content
+                )
+
+    asyncio.run(exercise())
+    assert conn.execute("SELECT count(*) FROM retrieval_requests").fetchone() == (0,)
+    assert conn.execute("SELECT count(*) FROM retrieval_jobs").fetchone() == (2,)
+    # Four pages per two-band call, one empty page. Failed requests roll back.
+    assert conn.execute("SELECT count(*) FROM requests").fetchone() == (13,)

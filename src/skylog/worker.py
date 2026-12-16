@@ -14,6 +14,11 @@ ENDPOINT = "https://mast.stsci.edu/search/roman_wfi/api/v0.1/retrieve_product"
 def resolve(file_set):
     """Cross-check the identifier, filename, product type and access before staging."""
     products = MastMissions(mission="roman_wfi").get_product_list(file_set)
+    return catalog_product(file_set, products)
+
+
+def catalog_product(file_set, products):
+    """Apply identical validation to individual and batched MAST manifests."""
     name = f"{file_set}_cat.parquet"
     matches = [
         row
