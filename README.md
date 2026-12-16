@@ -111,9 +111,9 @@ In a trusted checkout, Codex can discover [`$skylog-research`](src/skylog/skills
 
 ### Control downloads
 
-**Desktop plugin users** should use the [worker and stop commands with `--desktop`](docs/plugin.md#data-and-lifecycle). The commands below use the manual installation’s separate ledger and queue.
-
 Archive searches retrieve metadata. Agents can queue catalogs. Inspect `list_requests` first, then run this command once per job you want to process. It takes the **oldest queued job**.
+
+**Desktop plugin users** should use the [worker and stop commands with `--desktop`](docs/plugin.md#data-and-lifecycle). The commands below use the manual installation’s separate ledger and queue.
 
 ```sh
 uv run --locked python scripts/local.py cli work-once
