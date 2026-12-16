@@ -64,6 +64,7 @@ def test_club(conn, tmp_path, monkeypatch):
             assert {t.name for t in (await scout.list_tools()).tools} == {
                 "search_archive",
                 "survey_region",
+                "request_region",
                 "request_data",
                 "query_data",
                 "write_ledger",

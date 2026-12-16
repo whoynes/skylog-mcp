@@ -3,7 +3,7 @@
 from . import ledger, roman
 from .footprints import summarize_footprints
 from .instruments import AREA
-from .planning import plan_catalogs
+from .planning import admit_catalogs, plan_catalogs
 
 _FILTERS = {name for det in AREA["detectors"].values() for name in det["peak_m2"]}
 _PAGE = 100
@@ -85,8 +85,13 @@ def region_report(
     program=None,
     dataset_category="skycell",
     budget_bytes=None,
+    purpose=None,
 ):
     """Keep category and band separate and never plan a truncated region."""
+    if purpose is not None and (
+        budget_bytes is None or not 1 <= len(purpose.strip()) <= 500
+    ):
+        raise ValueError("Regional admission requires a budget and a purpose")
     if not 1 <= len(filters) <= 5 or any(len(item) > 16 for item in filters):
         raise ValueError("Supply one to five WFI imaging filters")
     bands = list(dict.fromkeys(item.upper() for item in filters))
@@ -105,7 +110,8 @@ def region_report(
     }
     summaries = {}
     names = []
-    for band in bands:
+    # Concurrent searches acquire observation keys in the same filter order.
+    for band in sorted(bands):
         summaries[band], selected = _collect(conn, agent, band, **criteria)
         names.extend(selected)
     complete = all(item["complete"] for item in summaries.values())
@@ -116,7 +122,7 @@ def region_report(
         "unique_file_sets": len(set(names)),
         "scope": "ICRS degrees. Complete means pagination finished, not full sky coverage. "
         "MAST pages are not a frozen snapshot. Depth counts distinct file sets, not independent visits. "
-        "Fractions describe usable footprints only. No products are queued or downloaded.",
+        "Fractions describe usable footprints only. No products are downloaded.",
     }
     if budget_bytes is not None:
         blockers = []
@@ -129,7 +135,17 @@ def region_report(
         if len(names) > 150:
             blockers.append("catalog_limit")
         if blockers:
-            result["plan"] = {"dry_run": True, "eligible": False, "blockers": blockers}
+            result["plan"] = {
+                "dry_run": purpose is None,
+                "eligible": False,
+                "blockers": blockers,
+            }
+            if purpose is not None:
+                result["plan"]["admitted"] = False
+        elif purpose is not None:
+            result["plan"] = admit_catalogs(
+                conn, names, budget_bytes, agent=agent, purpose=purpose
+            )
         else:
             result["plan"] = plan_catalogs(conn, names, budget_bytes)
     return result

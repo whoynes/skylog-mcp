@@ -1,35 +1,16 @@
-"""Read-only transfer estimates for a bounded selection of known imaging catalogs."""
+"""Transfer estimates and atomic admission for bounded skycell selections."""
 
 import os
-import shutil
-from pathlib import Path
 
+import psycopg
 from psycopg.rows import dict_row
 
-from . import worker
+from . import retrieval, worker
 from .catalog import _cache_file
+from .limits import cache_free_bytes as _cache_free_bytes
+from .limits import storage_limit as _storage_limit
 
 _MAX_VERIFY_BYTES = 64 * 1024 * 1024
-
-
-def _cache_free_bytes():
-    root = Path(os.getenv("SKYLOG_CACHE_DIR", "~/.cache/skylog")).expanduser().resolve()
-    # A first-use cache may be absent. Inspect its future filesystem without mkdir.
-    while not root.exists() and root != root.parent:
-        root = root.parent
-    if not root.is_dir():
-        raise ValueError("Invalid cache directory")
-    return shutil.disk_usage(root).free
-
-
-def _storage_limit(name, default):
-    try:
-        value = int(os.getenv(name, default))
-    except ValueError:
-        raise ValueError("Invalid worker storage limit") from None
-    if value < 0:
-        raise ValueError("Invalid worker storage limit")
-    return value
 
 
 def _manifest_sizes(names):
@@ -54,8 +35,7 @@ def _manifest_sizes(names):
     return sizes
 
 
-def plan_catalogs(conn, file_sets: list[str], budget_bytes: int) -> dict:
-    """Estimate work for validated imaging inputs without reserving or requesting it."""
+def _validate(file_sets: list[str], budget_bytes: int) -> list[str]:
     if (
         not isinstance(budget_bytes, int)
         or isinstance(budget_bytes, bool)
@@ -68,20 +48,21 @@ def plan_catalogs(conn, file_sets: list[str], budget_bytes: int) -> dict:
     ):
         raise ValueError("Supply 1–150 file set names")
     names = list(dict.fromkeys(file_sets))
-    # Keep estimates usable by both the Python and Tokio workers.
-    maximum = min(33554432, _storage_limit("SKYLOG_MAX_PRODUCT_BYTES", "33554432"))
-    quota = _storage_limit("SKYLOG_CACHE_BYTES", "268435456")
+    return names
+
+
+def _snapshot(conn, names):
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
             """
             SELECT selected.file_set, j.status, j.uri, j.sha256, j.size_bytes,
-                   j.reserved_bytes, totals.*
+                   j.reserved_bytes, j.approved_bytes, totals.*
             FROM unnest(%s::text[]) WITH ORDINALITY AS selected(file_set, position)
             LEFT JOIN retrieval_jobs j USING (file_set)
             CROSS JOIN (
                 SELECT COALESCE(sum(size_bytes) FILTER (WHERE status='staged'),0)
                            AS staged_global,
-                       COALESCE(sum(reserved_bytes) FILTER (WHERE status='running'),0)
+                       COALESCE(sum(reserved_bytes) FILTER (WHERE status IN ('queued','running')),0)
                            AS reserved_global,
                        count(*) FILTER (WHERE status='staged' AND size_bytes IS NULL)
                            AS unknown_staged
@@ -91,7 +72,32 @@ def plan_catalogs(conn, file_sets: list[str], budget_bytes: int) -> dict:
             """,
             (names,),
         )
-        jobs = cur.fetchall()
+        return cur.fetchall()
+
+
+def _prices(jobs):
+    return _manifest_sizes(
+        [
+            job["file_set"]
+            for job in jobs
+            if job["status"] != "staged" and not job["reserved_bytes"]
+        ]
+    )
+
+
+def plan_catalogs(conn, file_sets: list[str], budget_bytes: int) -> dict:
+    """Estimate costs without reserving or requesting work."""
+    names = _validate(file_sets, budget_bytes)
+    jobs = _snapshot(conn, names)
+    return _estimate(jobs, _prices(jobs), budget_bytes)
+
+
+def _estimate(jobs, sizes, budget_bytes):
+    # Keep estimates usable by both the Python and Tokio workers.
+    maximum = min(33554432, _storage_limit("SKYLOG_MAX_PRODUCT_BYTES", "33554432"))
+    quota = _storage_limit("SKYLOG_CACHE_BYTES", "268435456")
+    operator_limit = _storage_limit("SKYLOG_MAX_REGION_BYTES", str(quota))
+    minimum_free = _storage_limit("SKYLOG_MIN_FREE_BYTES", "0")
     counts = dict.fromkeys(
         (
             "verified_cache_hits",
@@ -111,14 +117,6 @@ def plan_catalogs(conn, file_sets: list[str], budget_bytes: int) -> dict:
     reserved = int(jobs[0]["reserved_global"])
     verification_left = _MAX_VERIFY_BYTES
     hits = selected_reserved = transfer = 0
-    sizes = _manifest_sizes(
-        [
-            job["file_set"]
-            for job in jobs
-            if job["status"] != "staged"
-            and not (job["status"] == "running" and job["reserved_bytes"])
-        ]
-    )
     for job in jobs:
         status = job["status"] or "new"
         if status == "staged":
@@ -145,7 +143,7 @@ def plan_catalogs(conn, file_sets: list[str], budget_bytes: int) -> dict:
         counts[status] += 1
         if status == "failed":
             blockers.add("retry_required")
-        if status == "running" and job["reserved_bytes"]:
+        if status in ("queued", "running") and job["reserved_bytes"]:
             size = job["reserved_bytes"]
             selected_reserved += size
         else:
@@ -154,17 +152,21 @@ def plan_catalogs(conn, file_sets: list[str], budget_bytes: int) -> dict:
                 counts["unknown_sizes"] += 1
                 blockers.add("unknown_product_size")
                 continue
+        if job.get("approved_bytes") is not None and job["approved_bytes"] != size:
+            blockers.add("approved_size_changed")
         transfer += size
         if size > maximum:
             counts["over_product_limit"] += 1
             blockers.add("per_product_limit_exceeded")
 
     additional = transfer - selected_reserved
+    if transfer > operator_limit:
+        blockers.add("operator_budget_exceeded")
     if transfer > budget_bytes:
         blockers.add("caller_budget_exceeded")
-    if additional and jobs[0]["unknown_staged"]:
+    if transfer and jobs[0]["unknown_staged"]:
         blockers.add("unknown_quota_usage")
-    if additional and staged + reserved + additional > quota:
+    if transfer and staged + reserved + additional > quota:
         blockers.add("cache_quota_exceeded")
     try:
         free = _cache_free_bytes()
@@ -173,7 +175,7 @@ def plan_catalogs(conn, file_sets: list[str], budget_bytes: int) -> dict:
         if transfer:
             blockers.add("disk_space_unknown")
     # Allow for all pending writes, including reservations outside this selection.
-    if transfer and free is not None and reserved + additional > free:
+    if transfer and free is not None and reserved + additional + minimum_free > free:
         blockers.add("insufficient_disk")
     if transfer and os.getenv("SKYLOG_S3_BUCKET"):
         blockers.add("remote_storage_configured")
@@ -184,6 +186,8 @@ def plan_catalogs(conn, file_sets: list[str], budget_bytes: int) -> dict:
         "counts": counts,
         "bytes": {
             "budget": budget_bytes,
+            "operator_region_limit": operator_limit,
+            "minimum_free": minimum_free,
             "per_product_limit": maximum,
             "cache_quota": quota,
             "staged_global": staged,
@@ -201,4 +205,77 @@ def plan_catalogs(conn, file_sets: list[str], budget_bytes: int) -> dict:
             "all visible reservations. Other workers can change available capacity. "
             "This dry run reserves no space."
         ),
+    }
+
+
+def admit_catalogs(conn, file_sets, budget_bytes, *, agent, purpose):
+    """Recheck ledger state after network I/O. Admit all selected jobs or none."""
+    names = _validate(file_sets, budget_bytes)
+    if not 1 <= len(purpose.strip()) <= 500:
+        raise ValueError("Supply a purpose of 1–500 characters")
+    sizes = _prices(_snapshot(conn, names))
+    # Take a fresh READ COMMITTED snapshot after obtaining the same quota lock
+    # as reserve(). NOWAIT avoids waiting on a worker holding a row while it
+    # resolves a product and tries to reserve. No archive I/O under either lock.
+    try:
+        with conn.transaction():
+            if (
+                conn.execute("SHOW transaction_isolation").fetchone()[0]
+                != "read committed"
+            ):
+                raise ValueError("Regional admissions require READ COMMITTED")
+            if not conn.execute(
+                "SELECT pg_try_advisory_xact_lock(hashtext('skylog-retrieval-quota'))"
+            ).fetchone()[0]:
+                return _busy()
+            conn.execute("LOCK TABLE retrieval_jobs IN EXCLUSIVE MODE NOWAIT")
+            jobs = _snapshot(conn, names)
+            plan = _estimate(jobs, sizes, budget_bytes)
+            plan.update(
+                dry_run=False,
+                admitted=False,
+                scope=(
+                    "Regional admission checks pending catalog bytes against caller and operator limits. "
+                    "Only an admitted request creates holds. Workers recheck sizes and capacity before transfer."
+                ),
+            )
+            if any(
+                row["status"] == "running" and not row["reserved_bytes"] for row in jobs
+            ):
+                plan["blockers"].append("worker_resolving_product")
+                plan["eligible"] = False
+            if not plan["eligible"]:
+                return plan
+            ids = []
+            for row in jobs:
+                name = row["file_set"]
+                request = retrieval.enqueue(
+                    conn, agent=agent, file_set=name, purpose=purpose
+                )
+                ids.append(request["id"])
+                if row["status"] != "staged":
+                    # Pin existing Tokio reservations too. A failed transfer
+                    # releases its hold but retries must retain the same size.
+                    size = row["reserved_bytes"] or sizes[name]
+                    changed = conn.execute(
+                        """UPDATE retrieval_jobs SET reserved_bytes=%s, approved_bytes=%s,
+                           updated_at=now() WHERE id=%s AND status IN ('queued','running')
+                           AND (approved_bytes IS NULL OR approved_bytes=%s)""",
+                        (size, size, request["id"], size),
+                    )
+                    if changed.rowcount != 1:
+                        raise ValueError("Job changed during admission")
+            plan.update(admitted=True, job_ids=ids)
+            return plan
+    except psycopg.errors.LockNotAvailable:
+        return _busy()
+
+
+def _busy():
+    return {
+        "dry_run": False,
+        "eligible": False,
+        "admitted": False,
+        "blockers": ["queue_busy"],
+        "scope": "No jobs requested. Retry after active transfers.",
     }

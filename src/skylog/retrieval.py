@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import os
 import re
 from typing import Any
 
 from psycopg.rows import dict_row
+
+from .limits import cache_free_bytes, storage_limit
 
 _SHA256 = re.compile(r"^[0-9a-fA-F]{64}$")
 
@@ -70,7 +73,7 @@ def list_requests(conn: Any, *, limit: int = 20) -> list[dict]:
             """
             SELECT r.id AS request_id, r.agent, r.purpose, r.created_at,
                    j.id, j.file_set, j.status, j.attempts, j.size_bytes,
-                   j.uri, j.sha256, j.error
+                   j.uri, j.sha256, j.error, j.approved_bytes, j.reserved_bytes
             FROM retrieval_requests r JOIN retrieval_jobs j ON j.id = r.job_id
             ORDER BY r.created_at DESC, r.id DESC LIMIT %s
             """,
@@ -119,23 +122,45 @@ def reserve(
     if size > max_bytes:
         return False
     with conn.transaction(), conn.cursor(row_factory=dict_row) as cur:
+        cur.execute("SHOW transaction_isolation")
+        if cur.fetchone()["transaction_isolation"] != "read committed":
+            return False
         # A transaction-scoped advisory lock serializes all quota calculations.
         cur.execute("SELECT pg_advisory_xact_lock(hashtext('skylog-retrieval-quota'))")
         cur.execute(
-            "SELECT status, reserved_bytes FROM retrieval_jobs WHERE id = %s FOR UPDATE",
+            "SELECT status, reserved_bytes, approved_bytes FROM retrieval_jobs WHERE id = %s FOR UPDATE",
             (job_id,),
         )
         job = cur.fetchone()
-        if not job or job["status"] != "running" or job["reserved_bytes"] is not None:
+        if not job or job["status"] != "running":
             return False
+        approved = job["approved_bytes"]
+        if approved is not None and (size != approved or os.getenv("SKYLOG_S3_BUCKET")):
+            return False
+        if job["reserved_bytes"] is not None and job["reserved_bytes"] != approved:
+            return False
+        # Do not count the selected job's own regional hold twice. Legacy
+        # single-job requests still have to leave room for every other hold.
         cur.execute(
             """
-            SELECT COALESCE(sum(CASE WHEN status = 'staged' THEN size_bytes ELSE reserved_bytes END), 0) AS used
-            FROM retrieval_jobs WHERE status IN ('running', 'staged')
-            """
+            SELECT coalesce(sum(size_bytes) FILTER (WHERE status='staged'),0) AS staged,
+                   coalesce(sum(reserved_bytes) FILTER (WHERE status IN ('queued','running')),0) AS pending,
+                   count(*) FILTER (WHERE status='staged' AND size_bytes IS NULL) AS unknown
+            FROM retrieval_jobs WHERE id <> %s
+            """,
+            (job_id,),
         )
-        used = cur.fetchone()["used"] or 0
-        if used + size > quota_bytes:
+        usage = cur.fetchone()
+        pending = int(usage["pending"]) + size
+        if usage["unknown"] or usage["staged"] + pending > quota_bytes:
+            return False
+        try:
+            if (
+                pending + storage_limit("SKYLOG_MIN_FREE_BYTES", "0")
+                > cache_free_bytes()
+            ):
+                return False
+        except (OSError, ValueError, RuntimeError):
             return False
         cur.execute(
             "UPDATE retrieval_jobs SET reserved_bytes = %s, updated_at = now() WHERE id = %s",
@@ -206,7 +231,8 @@ def cache_status(conn, *, limit: int, quota: int) -> dict:
             SELECT count(*) FILTER (WHERE status='queued') AS queued_jobs,
                    count(*) FILTER (WHERE status='staged') AS staged_jobs,
                    coalesce(sum(size_bytes) FILTER (WHERE status='staged'),0)::bigint AS staged_bytes,
-                   coalesce(sum(reserved_bytes) FILTER (WHERE status='running'),0)::bigint AS reserved_bytes,
+                   coalesce(sum(reserved_bytes) FILTER (WHERE status IN ('queued','running')),0)::bigint AS reserved_bytes,
+                   coalesce(sum(reserved_bytes) FILTER (WHERE status='queued'),0)::bigint AS queued_reserved_bytes,
                    coalesce((SELECT json_agg(item) FROM (
                        SELECT file_set, size_bytes FROM retrieval_jobs
                        WHERE status='staged' ORDER BY size_bytes DESC, id LIMIT %s

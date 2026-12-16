@@ -13,8 +13,8 @@ Start with a position, search one filter and inspect the footprint. Check the ca
   - [x] Search detector visits starting after a UTC date without a program number.
 - [x] **19** Add a dry run for operator-approved eviction. Verify hashes and preserve provenance and shared files.
   - [x] Show the staged and reserved byte totals, remaining catalog quota, queue count and largest jobs. Direct downloads and temporary files fall outside this accounting.
-- [ ] **6** Plan a region across filters. Deduplicate tiles, estimate bytes from product manifests, subtract cache hits and reject over-budget plans before queueing.
-  - [x] Estimate local skycell catalog costs against a supplied budget with verified cache hits. Queue admission and reservations remain open.
+- [x] **6** Plan a region across filters. Deduplicate tiles, estimate bytes from product manifests, subtract cache hits and reject over-budget plans before queueing.
+  - [x] Estimate local skycell catalog costs against a supplied budget with verified cache hits. Reserve eligible regional jobs atomically and recheck approved sizes in both workers.
 - [x] **7** Count and filter staged sources by cone, flags and allowlisted columns. Return bounded samples and rejection counts.
 - [x] **8** Join filters by position with separation, unmatched rows and ambiguous matches.
 - [ ] **16** Attach figures, code and results to ledger entries in managed storage. Verify checksums on read, enforce size limits and test recovery after restart.
@@ -84,8 +84,7 @@ A detectable shear signal does not establish a displaced mass center. Record how
 [cache preview](operations.md#preview-cache-eviction) are available. Keep each
 file digest with the selection criteria and check ambiguity in both directions.
 [Regional coverage and dry-run estimates](region-survey.md) preserve page IDs and
-flag incomplete selections. Next, revalidate costs at queue admission under
-concurrent workers and pin flag definitions before interpreting masks.
+flag incomplete selections. Regional admission reserves bytes before transfers. Next, track cumulative allowances across calls and pin versioned flag definitions before interpreting masks.
 Keep the [independent numerical checks](science-checks.md) with each method.
 Test grouped uncertainty estimates before reporting any lensing significance.
 

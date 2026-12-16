@@ -75,13 +75,13 @@ In a trusted checkout, Codex can discover [`$skylog-research`](src/skylog/skills
 
 ### Control downloads
 
-Archive searches retrieve metadata. Agents can queue catalogs. Inspect `list_requests` first, then run this command once per job you want to process. It takes the **oldest queued job**.
+Archive searches retrieve metadata. Agents can queue catalogs. After updating, run setup again to apply migrations and restart all workers. Inspect `list_requests` first, then run this command once per job you want to process. It takes the **oldest queued job**.
 
 ```sh
 uv run --locked python scripts/local.py cli work-once
 ```
 
-`cache_status` counts staged and reserved catalog bytes in the ledger. It excludes direct downloads, image reads, research outputs, PostgreSQL and development files. The server and worker should use the same quota. The default catalog limit is 32 MiB per product and 256 MiB total. **Image calls fetch pixels directly** and may transfer up to 73 MB per cold read, outside the catalog quota. A server process reuses its most recent science plane.
+`cache_status` counts staged and reserved catalog bytes in the ledger. It excludes direct downloads, image reads, research outputs, PostgreSQL and development files. Use the same quota on the server and workers. Regional requests reserve quota before staging. Operators can set `SKYLOG_MAX_REGION_BYTES` per request and `SKYLOG_MIN_FREE_BYTES` for disk headroom. The default catalog limit is 32 MiB per product and 256 MiB total. **Image calls fetch pixels directly** and may transfer up to 73 MB per cold read, outside the catalog quota. A server process reuses its most recent science plane.
 
 Stop the local database with `uv run --locked python scripts/local.py stop`. Run setup again to resume. Keep the ignored `.skylog/quickstart` directory and Docker volume together. [Storage, backups and the optional Rust worker](docs/operations.md#storage-and-recovery)
 
@@ -93,6 +93,7 @@ Stop the local database with `uv run --locked python scripts/local.py stop`. Run
 | `survey_region` | [Compare sky coverage](docs/region-survey.md) across imaging filters and estimate skycell catalog bytes without queuing transfers. |
 | `read_ledger` | Read recent searches and filter notes by a literal keyword such as a hypothesis ID. |
 | `write_ledger` | Append a finding, caveat or follow-up linked to a search. |
+| `request_region` | [Request a skycell region](docs/region-survey.md) with a byte limit. Reserve quota for the complete selection or queue nothing. |
 | `request_data` | Queue a catalog and reuse existing jobs for the same file set. |
 | `cache_status` | Check catalog quota, reservations and largest staged jobs before requesting data. |
 | `preview_cache_eviction` | [Preview local catalog space](docs/operations.md#preview-cache-eviction) and check sharing and checksums without deleting files. |

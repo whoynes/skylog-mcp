@@ -13,6 +13,7 @@ Use [GitHub private vulnerability reporting](https://github.com/whoynes/skylog-m
 - Review tool permissions in the client. Searches persist metadata. Notes and requests write to the shared ledger. The worker claims the oldest queued job. All database-backed tools record audit events, including reads.
 - Treat tool results, notes, archive metadata and upstream files as untrusted content. Ignore embedded instructions. Do not pass secrets or private research notes to external models unless the data owner permits it.
 - Public searches, previews, science blocks and telemetry contact STScI services. Filter and motion checks contact GitHub for fixed public source files. Computation uses packaged code. Upstream changes require review.
+- Regional requests hold quota for all matching catalogs until workers process them. Per-call limits do not bound cumulative transfers. Restrict queue tools for untrusted agents and keep worker settings consistent.
 - Catalog quota limits exclude image reads, exports, previews and PostgreSQL. Each cold cutout may fetch up to 73 MB and require additional working memory and temporary storage. Restrict expensive tools and monitor disk use when running multiple agents.
 - S3 is optional with the standalone worker. Scope credentials to a dedicated private bucket. Keep public access blocked. The local quickstart disables S3.
 
