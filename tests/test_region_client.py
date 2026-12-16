@@ -7,10 +7,17 @@ import test_protocol
 from test_protocol import call, client
 
 BOOT = """
+import os
 import sys
+from psycopg.conninfo import conninfo_to_dict
 from skylog import roman, server, worker
 
+database_host = conninfo_to_dict(os.environ["SKYLOG_DATABASE_URL"]).get("host")
+
 def offline(event, args):
+    # psycopg resolves named hosts in Python before libpq connects.
+    if event == "socket.getaddrinfo" and args[0] == database_host:
+        return
     if event in {"socket.connect", "socket.getaddrinfo"}:
         raise AssertionError("Archive network access in offline admission test")
 
