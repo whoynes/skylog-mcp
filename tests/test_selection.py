@@ -36,6 +36,27 @@ def catalog(tmp_path):
     return path
 
 
+@pytest.fixture
+def signed_flag_catalog(tmp_path):
+    path = tmp_path / "signed-flags.parquet"
+    with duckdb.connect() as db:
+        db.execute("CREATE TABLE sources(label INT, image_flags INT, image_flags2 INT)")
+        db.executemany(
+            "INSERT INTO sources VALUES (?, ?, ?)",
+            [
+                (1, 1, -(2**31)),
+                (2, 1, -(2**31) + 1),
+                (3, 1, -1),
+                (4, 1, 0),
+                (5, 1, 2**31 - 1),
+                (6, 1, None),
+                (7, -(2**31), 1),
+            ],
+        )
+        db.execute("COPY sources TO ? (FORMAT PARQUET)", [str(path)])
+    return path
+
+
 def test_stage_counts_and_projected_sample(catalog):
     selection = CatalogSelection(
         cone={"ra": 0, "dec": 0, "radius_arcmin": 1},
@@ -89,6 +110,17 @@ def test_no_cuts_preserve_invalid_values_as_null_and_empty_result(catalog):
         {"flag_masks": {"psf_flags": 2**64}},
         {"flag_masks": {"image_flags": True}},
         {"flag_masks": {"image_flags": 0}},
+        {"signed_int32_flags": ["image_flags"], "flag_masks": {"image_flags2": 1}},
+        {"signed_int32_flags": ["warning_flags"], "flag_masks": {"warning_flags": 1}},
+        {
+            "signed_int32_flags": ["image_flags", "image_flags"],
+            "flag_masks": {"image_flags": 1},
+        },
+        {
+            "signed_int32_flags": ["image_flags", "image_flags2", "image_flags"],
+            "flag_masks": {"image_flags": 1, "image_flags2": 1},
+        },
+        {"signed_int32_flags": ["image_flags2"], "flag_masks": {"image_flags2": 2**32}},
         {"cuts": [{"column": "fwhm"}]},
         {"cuts": [{"column": "fwhm", "min": float("nan")}]},
         {"cuts": [{"column": "fwhm", "min": 3, "max": 2}]},
@@ -137,6 +169,83 @@ def test_extended_sources_and_secondary_flags(tmp_path):
     assert result["sample"][0]["is_extended"] is True
     assert result["count"] == 3
     assert result["rejection_counts"] == {"flags:image_flags2": 1, "cut:is_extended": 2}
+
+
+@pytest.mark.parametrize(
+    ("mask", "expected"),
+    [
+        (1, [{"label": 1, "image_flags2": -(2**31)}, {"label": 4, "image_flags2": 0}]),
+        (
+            2**31,
+            [
+                {"label": 4, "image_flags2": 0},
+                {"label": 5, "image_flags2": 2**31 - 1},
+                {"label": 7, "image_flags2": 1},
+            ],
+        ),
+        (2**32 - 1, [{"label": 4, "image_flags2": 0}]),
+    ],
+)
+def test_signed_int32_opt_in_preserves_sample_and_rejects_nulls(
+    signed_flag_catalog, mask, expected
+):
+    selection = CatalogSelection(
+        signed_int32_flags=["image_flags2"],
+        flag_masks={"image_flags2": mask},
+        columns=["label", "image_flags2"],
+    )
+    result = select_sources(signed_flag_catalog, selection, 7)
+    assert result["sample"] == expected
+    assert result["rejection_counts"] == {"flags:image_flags2": 7 - len(expected)}
+
+
+def test_signed_int32_handling_is_per_column(signed_flag_catalog):
+    fields = {
+        "flag_masks": {"image_flags": 1, "image_flags2": 2**31},
+        "columns": ["label", "image_flags", "image_flags2"],
+    }
+    default = select_sources(signed_flag_catalog, CatalogSelection(**fields), 7)
+    secondary_only = select_sources(
+        signed_flag_catalog,
+        CatalogSelection(signed_int32_flags=["image_flags2"], **fields),
+        7,
+    )
+    both = select_sources(
+        signed_flag_catalog,
+        CatalogSelection(signed_int32_flags=["image_flags", "image_flags2"], **fields),
+        7,
+    )
+    assert default["sample"] == secondary_only["sample"] == []
+    assert (
+        default["rejection_order"]
+        == both["rejection_order"]
+        == ["flags:image_flags", "flags:image_flags2"]
+    )
+    assert both["sample"] == [{"label": 7, "image_flags": -(2**31), "image_flags2": 1}]
+
+
+def test_negative_flags_still_fail_masks_without_opt_in(signed_flag_catalog):
+    selection = CatalogSelection(flag_masks={"image_flags2": 1}, columns=["label"])
+    result = select_sources(signed_flag_catalog, selection, 7)
+    assert result["sample"] == [{"label": 4}]
+    assert result["rejection_counts"] == {"flags:image_flags2": 6}
+
+
+@pytest.mark.parametrize("wrong_type", ["SMALLINT", "BIGINT", "UINTEGER", "UBIGINT"])
+def test_signed_int32_requires_signed_integer_storage(tmp_path, wrong_type):
+    path = tmp_path / "wrong-flag-type.parquet"
+    with duckdb.connect() as db:
+        db.execute(
+            f"COPY (SELECT 1 AS label, 0::{wrong_type} AS image_flags) TO ? (FORMAT PARQUET)",
+            [str(path)],
+        )
+    selection = CatalogSelection(
+        signed_int32_flags=["image_flags"],
+        flag_masks={"image_flags": 1},
+        columns=["label"],
+    )
+    with pytest.raises(ValueError, match="incompatible catalog column: image_flags"):
+        select_sources(path, selection, 1)
 
 
 def test_cone_includes_boundary_away_from_meridian(tmp_path):

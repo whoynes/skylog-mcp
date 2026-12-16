@@ -40,6 +40,12 @@ def test_portable_package(tmp_path):
             "src/skylog/migrations/003_research.sql",
             "src/skylog/upstream/wfi/LICENSE.txt",
             "src/skylog/upstream/jeff/LICENSE.txt",
+            "src/skylog/dictionary.py",
+            "src/skylog/dictionary_sources.py",
+            "src/skylog/column_units.py",
+            "src/skylog/upstream/catalog_sources.json",
+            "src/skylog/upstream/romancal/LICENSE.txt",
+            "src/skylog/upstream/roman_datamodels/LICENSE.txt",
         ):
             assert z.read(name)
         assert not any(

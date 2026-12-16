@@ -72,6 +72,7 @@ def test_club(conn, tmp_path, monkeypatch):
                 "preview_cache_eviction",
                 "cache_status",
                 "compare_catalogs",
+                "explain_column",
                 "match_catalogs",
                 "measure_motion",
                 "roman_filter",

@@ -19,6 +19,7 @@ Start with a position, search one filter and inspect the footprint. Check the ca
 - [x] **8** Join filters by position with separation, unmatched rows and ambiguous matches.
 - [ ] **16** Attach figures, code and results to ledger entries in managed storage. Verify checksums on read, enforce size limits and test recovery after restart.
 - [ ] **40** Explain product columns, units and flag bits using versioned archive definitions. Report unknown bits explicitly.
+  - [x] [Explain single-band WFI selection fields](catalog-analysis.md#explain-a-source-catalog-column) for romancal 0.20.2 and 1.2.0, including signed image flags, unknown masks and conflicts between documentation and code. Other products and releases remain open.
 
 ## From exposures to spectra
 

@@ -5,11 +5,12 @@ from typing import Any, Literal
 
 import psycopg
 from mcp.server.fastmcp import FastMCP
-from pydantic import StrictFloat, StrictInt
+from pydantic import StrictBool, StrictFloat, StrictInt
 
 from . import analytics, ledger, research, retrieval, roman
 from .catalog import CatalogInputError
-from .selection import CatalogSelection
+from .dictionary import Level, Release, explain
+from .selection import CatalogSelection, SampleColumn
 
 
 def build(url: str, agent: str):
@@ -250,6 +251,27 @@ def build(url: str, agent: str):
             }
 
         return invoke("query_data", execute)
+
+    @server.tool()
+    def explain_column(
+        column: SampleColumn,
+        romancal_version: Release,
+        level: Level,
+        value: StrictInt | None = None,
+        signed_int32: StrictBool = False,
+    ) -> dict[str, Any]:
+        """Explain a single-band Roman WFI source catalog field or decode a
+        uint32 flag value offline. Supply the actual romancal release and L2/L3
+        level from provenance. Omit value for definitions. Check unknown_mask
+        and caveats before masking. Zero does not guarantee good data.
+        Use signed_int32 only for verified signed 1.2.0 image_flags or image_flags2.
+        """
+        return invoke(
+            "explain_column",
+            lambda db: explain(
+                column, romancal_version, level, value, signed_int32=signed_int32
+            ),
+        )
 
     @server.tool()
     def match_catalogs(

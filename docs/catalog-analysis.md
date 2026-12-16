@@ -37,7 +37,7 @@ label then projected values. Counts cover every row, including duplicate labels.
 counts once in `rejection_counts`, at the first failed test. Order is cone,
 flag columns alphabetically, then cuts in input order. A mask rejects rows
 with any requested bit set. For example, 3 excludes either of the two lowest
-bits. Missing or negative flags fail an applied mask. Missing or nonfinite
+bits. By default, missing or negative flags fail an applied mask. Missing or nonfinite
 measurements fail a cut and appear as null in samples. A missing required
 column fails the query. No flag interpretation or quality cut is automatic.
 
@@ -47,6 +47,50 @@ tool schema lists allowed columns. Use 0 or 1 for `is_extended`. Project
 `warning_flags`, `psf_flags`). Values retain their product units. Check the
 product schema and pipeline version before choosing thresholds. Compare
 counts with and without each mask to show selection effects.
+
+## Explain a source catalog column
+
+Check the file's processing history first. Supply the exact romancal release
+(`0.20.2` or `1.2.0`) and product level (`L2` exposure or `L3` mosaic) to
+`explain_column`. The tool works offline and covers the single-band WFI source
+catalog fields offered by `query_data` for these releases. It cannot infer which
+pipeline produced a file or confirm that a particular column is present.
+Keep the returned [source pins](../src/skylog/upstream/catalog_sources.json)
+with your selection. Record missing provenance instead of guessing a release.
+
+```json
+{"column":"image_flags","romancal_version":"1.2.0","level":"L2","value":16512}
+```
+
+This word contains pixel DQ `OUTLIER` (128) and an undocumented bit
+(`unknown_mask` 16384). Keep both in your record. Omit `value` to list
+definitions. For scalar columns such as `aper04_flux` (nJy in a 0.4 arcsec
+radius) omit it to get units and measurement details. A null unit indicates
+a flag, index, Boolean or dimensionless measurement. Pixel DQ names follow
+the upstream enum. Other short flag names are Skylog labels.
+
+- In 0.20.2, the implementation returns zero for every `image_flags` entry
+  despite the documented mask. In 1.2.0, missing DQ arrays yield zeros.
+  Standard L3 processing carries only weight into this step. A zero alone
+  cannot establish good pixel quality.
+- `warning_flags` bit 0 covers nonfinite centroid coordinates. At a finite
+  rounded position, L2 checks DO_NOT_USE and L3 checks zero weight.
+  `image_flags2` propagates extra reference-file bits. Their meanings are
+  unresolved. Never decode them with the pixel DQ table.
+- For a **verified signed int32** 1.2.0 image flag word, set
+  `signed_int32: true` in `explain_column`. For example, −2147483648
+  represents mask 2147483648 (`REFERENCE_PIXEL` in `image_flags`). To apply
+  this interpretation, put both fields inside `query_data.selection` and
+  check the selection echoed in the result. For example, include
+  `{"selection":{"flag_masks":{"image_flags":128},"signed_int32_flags":["image_flags"]}}`
+  alongside the report and file set.
+  Only `image_flags` and `image_flags2` stored as signed 32-bit integers
+  qualify. Each needs a matching mask. Samples retain native signed values.
+- Roman's ellipticity description reverses the axes relative to the two
+  reviewed Photutils implementations. Those calculate 1 − minor/major
+  in the pixel frame. Confirm the dependency version and compare the
+  catalog axes before using this quantity. A PSF model and shear calibration
+  are still needed for lensing.
 
 ## Compare two different imaging filters
 

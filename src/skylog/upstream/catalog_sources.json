@@ -1,0 +1,82 @@
+{
+  "olddoc": {
+    "url": "https://github.com/spacetelescope/romancal/blob/9d7243573f659e058f997bc32150754c3540e128/docs/roman/source_catalog/main.rst",
+    "sha256": "060b2c359ced3649cb6a5f12b102f755ab5b7ca9b0e480f9bb9a6d065f51fdd3"
+  },
+  "oldimpl": {
+    "url": "https://github.com/spacetelescope/romancal/blob/9d7243573f659e058f997bc32150754c3540e128/romancal/source_catalog/source_catalog.py",
+    "sha256": "bcaba3cff905ad60e92cb3f4bf5d60d6f3c79b65476073853d5b02067ba7ef57"
+  },
+  "newdoc": {
+    "url": "https://github.com/spacetelescope/romancal/blob/61b45f1419b8ae5bc4a10f0482e0735d9308fa85/docs/roman/source_catalog/main.rst",
+    "sha256": "1e63d3214e42a2b85d5db7bab00b1d165ca28798a7301c0621279e59fe0f3d07"
+  },
+  "newimpl": {
+    "url": "https://github.com/spacetelescope/romancal/blob/61b45f1419b8ae5bc4a10f0482e0735d9308fa85/romancal/source_catalog/_source_catalog.py",
+    "sha256": "36dc39f108c2c7edb0f6967fa868e3222d4190e6ac83d6e594a0ade91635310d"
+  },
+  "flags": {
+    "url": "https://github.com/spacetelescope/roman_datamodels/blob/a27a140afde05d285b43cdbac13f5d47959303a9/src/roman_datamodels/dqflags.py",
+    "sha256": "59fa35b1f6f5cf4c796bf6732c8e08773ad32ebe0a035c32109c3779995c2401"
+  },
+  "ref": {
+    "url": "https://github.com/spacetelescope/romancal/blob/61b45f1419b8ae5bc4a10f0482e0735d9308fa85/docs/roman/references_general/references_general.rst",
+    "sha256": "3843291bfbe9c609a070459129ad8523b2259736dc82b25614ecf80291bb2819"
+  },
+  "oldsegment": {
+    "url": "https://github.com/spacetelescope/romancal/blob/9d7243573f659e058f997bc32150754c3540e128/romancal/source_catalog/segment.py",
+    "sha256": "26296d15b93524925267fd86f40ed56a8ca7c33fa847cd8463b1a14d86c95c59"
+  },
+  "oldneighbors": {
+    "url": "https://github.com/spacetelescope/romancal/blob/9d7243573f659e058f997bc32150754c3540e128/romancal/source_catalog/neighbors.py",
+    "sha256": "826787290e13f53e2d0a106f6a8cddc4f48362767ef31cb9df7ac16a12ec34a8"
+  },
+  "olddaofind": {
+    "url": "https://github.com/spacetelescope/romancal/blob/9d7243573f659e058f997bc32150754c3540e128/romancal/source_catalog/daofind.py",
+    "sha256": "be0670f97c3d5684b13e134f8a5d551bdefbc3697af75b8874bf5e1b8e49b74a"
+  },
+  "oldphoto": {
+    "url": "https://github.com/astropy/photutils/blob/f060288dd9ece60c3ef11f5b7d45809ee845612d/photutils/segmentation/catalog.py",
+    "sha256": "3b416b5eafeef26551924acb44a3eb519b3fe66ada33ee97d21b29f39646a540"
+  },
+  "newsegment": {
+    "url": "https://github.com/spacetelescope/romancal/blob/61b45f1419b8ae5bc4a10f0482e0735d9308fa85/romancal/source_catalog/_segment.py",
+    "sha256": "c9e87162bf27dd6ca43115243169d517fd2e250b7f251a17dba1d025088c88f9"
+  },
+  "newneighbors": {
+    "url": "https://github.com/spacetelescope/romancal/blob/61b45f1419b8ae5bc4a10f0482e0735d9308fa85/romancal/source_catalog/_neighbors.py",
+    "sha256": "83dbba1f05d0fd7e638792db9172f26eff8681e5594296a4976a422c36c538c4"
+  },
+  "newdaofind": {
+    "url": "https://github.com/spacetelescope/romancal/blob/61b45f1419b8ae5bc4a10f0482e0735d9308fa85/romancal/source_catalog/_daofind.py",
+    "sha256": "6e7b6737a574acf2ec2a79742ad2bed5b6532742f3589c9200b241c273781778"
+  },
+  "newtemplate_detection": {
+    "url": "https://github.com/spacetelescope/romancal/blob/61b45f1419b8ae5bc4a10f0482e0735d9308fa85/romancal/source_catalog/_template_detection.py",
+    "sha256": "16a9cfe8e367a9072eda91b70c678b5116ddce02801d4a1f366ac7a05b05033d"
+  },
+  "newcolumn_schema": {
+    "url": "https://github.com/spacetelescope/romancal/blob/61b45f1419b8ae5bc4a10f0482e0735d9308fa85/romancal/source_catalog/_column_schema.py",
+    "sha256": "cd9e9b6e609646b9987bb69f573922cae160b3b87b0212fb81d5a3ddac6bf230"
+  },
+  "newaperture": {
+    "url": "https://github.com/spacetelescope/romancal/blob/61b45f1419b8ae5bc4a10f0482e0735d9308fa85/romancal/source_catalog/_aperture.py",
+    "sha256": "179bb2960927b329572b62cda413e411f1fe258df10540ed7a48621cb0c1725e"
+  },
+  "newphoto": {
+    "url": "https://github.com/astropy/photutils/blob/f74721258a5dd9ad10a53dc58161158ada482dea/photutils/segmentation/catalog.py",
+    "sha256": "709e745f06dcb8146ee2f25672c3663bf17eab5b99fc7801b8820521e1a055ee"
+  },
+  "forced": {
+    "url": "https://github.com/spacetelescope/romancal/blob/61b45f1419b8ae5bc4a10f0482e0735d9308fa85/romancal/source_catalog/source_catalog_step.py",
+    "sha256": "76ef988e738c72bcf4b646314a32645517ae2639bb0928c5029e5c27e4be1828"
+  },
+  "rad": {
+    "url": "https://github.com/spacetelescope/rad/blob/e6c8650d98076c80ef13feea67828e42ecc80c02/latest/tables/source_catalog_columns.yaml",
+    "sha256": "5194ff4f19c6da377b2d167012459fb0b225aa66b3c745130de0fba4a400ff18"
+  },
+  "utils": {
+    "url": "https://github.com/spacetelescope/romancal/blob/61b45f1419b8ae5bc4a10f0482e0735d9308fa85/romancal/source_catalog/_utils.py",
+    "sha256": "a55eb951143bd5235af3fcd5f2eb483e1a53da2afb784c7bc8ba3f2bee9ad57e"
+  }
+}

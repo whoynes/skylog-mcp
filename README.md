@@ -98,6 +98,7 @@ Stop the local database with `uv run --locked python scripts/local.py stop`. Run
 | `preview_cache_eviction` | [Preview local catalog space](docs/operations.md#preview-cache-eviction) and check sharing and checksums without deleting files. |
 | `list_requests` | Check requests, job IDs and transfer status. |
 | `query_data` | Summarize exposures or [filter a staged catalog](docs/catalog-analysis.md) by cone, flag masks and numeric cuts with rejection counts. |
+| `explain_column` | [Look up single-band WFI column units and decode flags](docs/catalog-analysis.md#explain-a-source-catalog-column) by romancal release and product level. |
 | `match_catalogs` | Match two staged imaging filters by sky position and inspect separations, ambiguous matches and unmatched sources. |
 | `roman_filter` | Look up detector-specific band edges and modeled effective area. |
 | `measure_motion` | Measure attitude scatter from five public telemetry channels. |

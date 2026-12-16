@@ -36,8 +36,10 @@ NumericColumn = Literal[
     "is_extended",
 ]
 FlagColumn = Literal["image_flags", "image_flags2", "psf_flags", "warning_flags"]
+SignedInt32FlagColumn = Literal["image_flags", "image_flags2"]
 SampleColumn = NumericColumn | FlagColumn | Literal["label"]
 FlagMask = Annotated[int, Field(gt=0, le=2**64 - 1)]
+_UINT32_MAX = 2**32 - 1
 # Only fixed identifiers from this map may enter SQL.
 _IDENTIFIERS = {
     column: f'"{column}"'
@@ -88,6 +90,11 @@ class CatalogSelection(_Input):
 
     cone: CatalogCone | None = None
     flag_masks: dict[FlagColumn, FlagMask] = Field(default_factory=dict, max_length=4)
+    signed_int32_flags: list[SignedInt32FlagColumn] = Field(
+        default_factory=list,
+        max_length=2,
+        description="Signed int32 image flag columns to interpret as 32-bit bit patterns in flag_masks.",
+    )
     cuts: list[NumericCut] = Field(default_factory=list, max_length=16)
     columns: list[SampleColumn] = Field(
         default_factory=lambda: ["label", "ra", "dec"],
@@ -99,6 +106,15 @@ class CatalogSelection(_Input):
     def validate_columns(self):
         if len(set(self.columns)) != len(self.columns):
             raise ValueError("sample columns must be unique")
+        if len(set(self.signed_int32_flags)) != len(self.signed_int32_flags):
+            raise ValueError("signed_int32_flags columns must be unique")
+        for column in self.signed_int32_flags:
+            if column not in self.flag_masks:
+                raise ValueError(f"signed int32 column {column} requires a flag mask")
+            if self.flag_masks[column] > _UINT32_MAX:
+                raise ValueError(
+                    f"flag mask for signed int32 column {column} must fit in 32 bits"
+                )
         if len({cut.column for cut in self.cuts}) != len(self.cuts):
             raise ValueError("combine bounds for the same column in one cut")
         return self
@@ -131,11 +147,12 @@ def _stages(selection):
         )
     for column, mask in sorted(selection.flag_masks.items()):
         ident = _IDENTIFIERS[column]
-        yield (
-            f"flags:{column}",
-            f"(try_cast({ident} AS UBIGINT) & ?::UBIGINT) = 0",
-            [mask],
-        )
+        if column in selection.signed_int32_flags:
+            flag_value = f"({ident}::BIGINT & {_UINT32_MAX}::BIGINT)"
+            predicate = f"({flag_value} & ?::BIGINT) = 0"
+        else:
+            predicate = f"(try_cast({ident} AS UBIGINT) & ?::UBIGINT) = 0"
+        yield f"flags:{column}", predicate, [mask]
     for cut in selection.cuts:
         ident = _IDENTIFIERS[cut.column]
         if cut.column == "is_extended":
@@ -175,7 +192,9 @@ def select_sources(path: Path, selection: CatalogSelection, limit: int) -> dict:
             schema = dict(zip(sources.columns, map(str, sources.types), strict=True))
             for name in sorted(required):
                 types = _INTEGER_TYPES
-                if name == "is_extended":
+                if name in selection.signed_int32_flags:
+                    types = {"INTEGER"}
+                elif name == "is_extended":
                     types = {"BOOLEAN"}
                 elif name in get_args(NumericColumn):
                     types = types | {"FLOAT", "DOUBLE"}
