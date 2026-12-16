@@ -13,6 +13,10 @@ Each time you use roman_filter or measure_motion, read source_review before inte
 
 For changed files, compare the current link with the pinned method and explain any relevant difference. For unavailable files or failed reads, disclose the gap. Record revisions, review status and discrepancies in the handoff. A hash match alone does not establish scientific validity. compare_catalogs is a local Skylog method with no upstream Roman implementation.
 
+## Count catalog detections
+
+For a cone count or a repeat measurement, read the [catalog counting guide](references/catalog-counts.md) or request `skill://skylog-research/references/catalog-counts.md`. It includes an example query, a ledger checklist and links to the science references.
+
 ## Collect evidence
 
 - For follow-ups search read_ledger with a literal keyword such as a hypothesis ID. This filters notes only. Check list_requests and cache_status before transfers. Direct downloads and image reads fall outside the catalog quota. Recent searches show only a sample of matches. Absence from that sample cannot establish novelty.

@@ -30,7 +30,7 @@ def test_portable_package(tmp_path):
         assert "--locked" in server["args"]
         assert server["args"][-3:] == ["scripts/local.py", "--desktop", "serve"]
         assert z.read("scripts/local.py") == (ROOT / "scripts/local.py").read_bytes()
-        for path in ("SKILL.md", "agents/openai.yaml"):
+        for path in ("SKILL.md", "agents/openai.yaml", "references/catalog-counts.md"):
             name = f"skills/skylog-research/{path}"
             assert z.read(name) == z.read("src/skylog/" + name)
         for name in (

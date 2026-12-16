@@ -20,7 +20,7 @@ Ask the assistant to check `list_requests`. If the product is absent, use `reque
 {"file_set":"r0105401002001001001_0002_wfi01_f146","purpose":"Inspect catalog labels 1771 and 2176"}
 ```
 
-If the job is queued and first in line, run the following in the checkout.
+If the job is queued and first in line, use the [desktop worker command](plugin.md#data-and-lifecycle) for the plugin. For the manual quickstart, run the following in the checkout.
 
 ```sh
 uv run --locked python scripts/local.py cli work-once

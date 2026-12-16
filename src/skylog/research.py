@@ -31,6 +31,14 @@ def register(server, invoke):
         """Optional Codex interface and local MCP dependency metadata."""
         return (SKILL_DIR / "agents/openai.yaml").read_text(encoding="utf-8")
 
+    @server.resource(
+        "skill://skylog-research/references/catalog-counts.md",
+        mime_type="text/markdown",
+    )
+    def catalog_counts_guide() -> str:
+        """Count detections in a staged catalog and record a reproducible result."""
+        return (SKILL_DIR / "references/catalog-counts.md").read_text(encoding="utf-8")
+
     @server.resource("skylog://skills/skylog-research", mime_type="text/markdown")
     def research_skill() -> str:
         """Roman hypothesis testing and evidence handoff procedure."""
