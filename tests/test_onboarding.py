@@ -54,9 +54,15 @@ def test_config_is_local_and_secret_free(monkeypatch):
     assert all(codex[k] == v for k, v in generic.items())
 
 
-def test_readme_tool_list():
+def test_readme_tool_list(tmp_path, monkeypatch):
     readme = (ROOT / "README.md").read_text()
     names = set(re.findall(r"^\| `(\w+)` \|", readme, re.MULTILINE))
+    monkeypatch.delenv("SKYLOG_STUDIES_DIR", raising=False)
+    tools = asyncio.run(build("unused", "docs").list_tools())
+    assert {n for n in names if not n.startswith("science_")} == {
+        tool.name for tool in tools
+    }
+    monkeypatch.setenv("SKYLOG_STUDIES_DIR", str(tmp_path))
     tools = asyncio.run(build("unused", "docs").list_tools())
     assert names == {tool.name for tool in tools}
 
@@ -65,8 +71,18 @@ def test_documentation_links():
     for path in [
         ROOT / "README.md",
         ROOT / "CONTRIBUTING.md",
-        *(ROOT / "docs").glob("*.md"),
+        *(ROOT / "docs").rglob("*.md"),
     ]:
         for target in re.findall(r"\]\(([^)]+)\)", path.read_text()):
             if "://" not in target and not target.startswith("#"):
                 assert (path.parent / target.split("#")[0]).exists(), (path, target)
+
+
+def test_config_supports_non_bmp_checkout(monkeypatch, capsys):
+    config = runpy.run_path(str(ROOT / "scripts/local.py"))["config"]
+    monkeypatch.setitem(config.__globals__, "__file__", str(ROOT / "🔭" / "local.py"))
+    config()
+    config_toml, raw = capsys.readouterr().out.split("MCP client JSON")
+    parsed = tomllib.loads(config_toml.split("Codex TOML")[1])["mcp_servers"]["skylog"]
+    assert parsed["args"] == json.loads(raw)["mcpServers"]["skylog"]["args"]
+    assert "🔭" in parsed["args"][0]

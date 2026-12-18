@@ -22,3 +22,15 @@ body:
       description: Describe the denominator, quality cuts, confounders and replication plan.
     validations:
       required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence and limits
+      description: Include public provenance, calibration context, measurement units, uncertainties and what would remain unresolved. Remove private notes and local paths.
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Review
+      options:
+        - label: I checked for related studies and used only public identifiers or synthetic data in this issue.
+          required: true

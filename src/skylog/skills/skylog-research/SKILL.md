@@ -5,6 +5,8 @@ description: Investigate Roman WFI observations using Skylog MCP, compare source
 
 # Investigate a Roman observation
 
+Start with [investigation examples](references/investigations.md) for archive exploration or continuing a prior study. For registered local FITS data and shape screening, use the [image guide](references/imaging.md). These guides are available to MCP clients at `skill://skylog-research/references/investigations.md` and `skill://skylog-research/references/imaging.md`.
+
 Define the prediction, a result that would challenge it, the unit of analysis and the denominator before examining outcomes. Separate the discovery sample from follow-ups. For a blind replication, start with raw inputs and identifiers. Defer reading earlier conclusions until your own method and results are recorded.
 
 ## Review the source on every use

@@ -9,7 +9,7 @@ body:
     id: environment
     attributes:
       label: Environment
-      description: Include revision, OS, Python, MCP client and setup method.
+      description: Include your OS, Skylog version or branch, client and setup method (plugin, standalone MCP or local demo). Include tool versions if known.
     validations:
       required: true
   - type: textarea
@@ -25,3 +25,8 @@ body:
       label: Expected and observed behavior
     validations:
       required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Impact and recovery
+      description: Did the problem recur? Mention unexpected downloads, changes to saved work or any workaround. Share only a short, sanitized error message.

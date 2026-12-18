@@ -7,7 +7,7 @@ import psycopg
 from mcp.server.fastmcp import FastMCP
 from pydantic import StrictFloat, StrictInt
 
-from . import analytics, ledger, research, retrieval, roman
+from . import analytics, ledger, research, retrieval, roman, studies
 from .catalog import CatalogInputError
 from .selection import CatalogSelection
 
@@ -17,6 +17,7 @@ def build(url: str, agent: str):
     if not url or not 1 <= len(agent) <= 100:
         raise ValueError("Set SKYLOG_DATABASE_URL and SKYLOG_AGENT (1–100 characters).")
     server = FastMCP("skylog", log_level="WARNING", instructions=research.INSTRUCTIONS)
+    study_root = studies.configured_root() if os.getenv("SKYLOG_STUDIES_DIR") else None
 
     def invoke(tool, action):
         audit = "INSERT INTO tool_log(agent,tool,succeeded) VALUES (%s,%s,%s)"
@@ -34,7 +35,7 @@ def build(url: str, agent: str):
             raise ValueError(
                 "Unknown file set or search request. Search the archive first."
             ) from None
-        except CatalogInputError as exc:
+        except (CatalogInputError, studies.StudyError) as exc:
             raise ValueError(str(exc)) from None
         except ValueError:
             # Do not echo arbitrary upstream error text or signed URLs.
@@ -144,12 +145,27 @@ def build(url: str, agent: str):
         return invoke("read_ledger", execute)
 
     @server.tool()
-    def write_ledger(note: str, search_id: int | None = None) -> dict[str, Any]:
-        """Append a shared research note of up to 4000 characters, optionally linked to a search."""
-        return invoke(
-            "write_ledger",
-            lambda db: {"note_id": ledger.note(db, agent, note, search_id)},
-        )
+    def write_ledger(
+        note: str, search_id: int | None = None, run_id: str | None = None
+    ) -> dict[str, Any]:
+        """Append a shared research note. Optional local run citation counts toward 4000 characters."""
+
+        def save(db):
+            text = note.strip()
+            if not text:
+                raise ValueError("Missing note")
+            if run_id is not None:
+                if study_root is None:
+                    raise studies.StudyError("studies_disabled")
+                result = studies.status(study_root, run_id)
+                kind = "synthetic" if result["synthetic"] else "local FITS"
+                text += (
+                    f"\nSkylog {kind} run {run_id} ({result['method']}, {result['status']})"
+                    f"\nRecord SHA-256 {result['record_sha256']}"
+                )
+            return {"note_id": ledger.note(db, agent, text, search_id)}
+
+        return invoke("write_ledger", save)
 
     @server.tool()
     def request_data(file_set: str, purpose: str) -> dict[str, Any]:
@@ -269,6 +285,10 @@ def build(url: str, agent: str):
         )
 
     research.register(server, invoke)
+    if study_root is not None:
+        from . import science_tools
+
+        science_tools.register(server, invoke, study_root)
     return server
 
 

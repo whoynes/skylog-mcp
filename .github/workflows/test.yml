@@ -27,13 +27,16 @@ jobs:
       - run: uv sync --locked --python ${{ matrix.python }}
       - run: uv run --locked ruff check
       - run: uv run --locked pytest -q
-      - run: uv build --wheel
+      - run: uv build
+      - run: uv run --locked python scripts/check_release.py
       - name: Check local MCP setup
         if: matrix.python == '3.13'
         run: |
-          uv run --locked python scripts/local.py setup
-          uv run --locked python scripts/check_local.py
-          uv run --locked python scripts/local.py stop
+          uv run --locked --no-dev skylog plugin build
+          uv run --locked --no-dev skylog science demo
+          uv run --locked --no-dev skylog setup
+          uv run --locked --no-dev skylog status
+          uv run --locked --no-dev skylog stop
   rust:
     runs-on: ubuntu-latest
     steps:

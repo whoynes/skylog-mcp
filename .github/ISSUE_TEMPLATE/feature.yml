@@ -18,3 +18,10 @@ body:
     id: impact
     attributes:
       label: Data volume, permissions and compatibility
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: How could someone verify the change?
+      description: Give a concrete success case, one failure case and anything outside this request.
+    validations:
+      required: true

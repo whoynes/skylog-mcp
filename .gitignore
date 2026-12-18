@@ -23,3 +23,16 @@ dist/
 *.pgdump
 *.dump
 /research/private/
+
+# Retain local investigations. Only reviewed public studies belong in source archives.
+/research/*
+!/research/h001/
+/audits/
+*.fits.gz
+*.npz
+*.npy
+*.asdf.gz
+*.pgpass
+*.pgdata
+*.sqlite*
+*.duckdb*

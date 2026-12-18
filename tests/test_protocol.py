@@ -20,7 +20,7 @@ server.main()
 
 
 @asynccontextmanager
-async def client(agent, schema, root):
+async def client(agent, schema, root, *, studies=None):
     options = StdioServerParameters(
         command=sys.executable,
         args=["-c", BOOT],
@@ -29,6 +29,7 @@ async def client(agent, schema, root):
             "PGOPTIONS": f"-c search_path={schema}",
             "SKYLOG_AGENT": agent,
             "SKYLOG_CACHE_DIR": str(root),
+            "SKYLOG_STUDIES_DIR": str(studies) if studies else "",
         },
     )
     async with stdio_client(options) as streams, ClientSession(*streams) as session:

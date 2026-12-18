@@ -45,3 +45,23 @@ Commit small derived summaries and instructions. Keep raw detector files, privat
 ## Review
 
 Submit a focused branch with a summary, verification commands and known limitations. Call out changes to transfer costs, permissions or stored data. Be respectful, credit prior work, and keep discussion focused on evidence and code. Contributions to Skylog's original code use the [MIT license](LICENSE).
+
+## Keeping public issues useful
+
+Search existing issues and pull requests before filing. Choose **Bug**, **Feature**, or **Research**. A good report describes one observable problem, the smallest example that shows it and how someone else can verify the result. For a proposed change, name the surfaces it touches, the scope it excludes, dependencies, likely failures and any migration or rollback needs. Keep follow-ups separate from the original acceptance criteria.
+
+For a science issue, identify the public observation or synthetic fixture, calibration, units, selection and denominator. Name a result that could disprove the interpretation. Never paste private notes, full terminal logs, secrets, database URLs or personal file paths. Report security concerns privately via [SECURITY.md](SECURITY.md).
+
+Link related work by number in a pull request. Use closing keywords only for issues the change fully resolves. For a PR stacked on another branch, list the prerequisite and retarget after it lands. Record commands, the disposable database used, platform coverage, live archive access and anything unverified. Include image credits and alt text with gallery changes.
+
+## Packaging review
+
+Build from a clean checkout and check the packaged runtime against the inventory in `plugin/files.txt`.
+
+```sh
+uv build
+uv run --locked python scripts/check_release.py
+uv run --locked --no-dev skylog plugin build
+```
+
+Review the wheel, source archive and plugin ZIP for private data and unexpected files. Update the inventory for each public runtime file. Keep the package, plugin, citation and lockfile versions consistent. Verify the [offline demo](docs/studies.md), standalone setup and plugin packaging from an extracted source ZIP. Do not run an install against someone else's Codex profile.

@@ -1,7 +1,7 @@
 [project]
 name = "skylog-mcp"
-version = "0.1.0"
-description = "Local MCP server for Roman Space Telescope observations, calibrated cutouts and shared research notes"
+version = "0.2.0"
+description = "Explore Roman Space Telescope observations, inspect local astronomical images and keep reproducible research notes."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE", "src/skylog/upstream/*/LICENSE.txt"]
@@ -37,6 +37,22 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/skylog"]
+exclude = ["/src/skylog/scene", "/src/skylog/training"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/src/skylog", "/scripts/*.py", "/plugin", "/docs", "/tests", "/examples/roman-1054.json",
+    "/LICENSE", "/README.md", "/SECURITY.md", "/CONTRIBUTING.md",
+    "/CITATION.cff", "/CHANGELOG.md", "/compose.yaml", "/uv.lock",
+    "/pyproject.toml", "/research/h001", "/crates", "/Cargo.toml", "/Cargo.lock",
+]
+exclude = [
+    "/src/skylog/scene", "/src/skylog/training", "/src/skylog/skills",
+    "/tests/test_scene.py", "/tests/test_training.py",
+]
+
+[tool.hatch.build.targets.sdist.force-include]
+"src/skylog/skills" = "src/skylog/skills"
 
 [dependency-groups]
 dev = ["pytest>=8,<10", "ruff>=0.11"]

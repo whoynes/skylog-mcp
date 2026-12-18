@@ -39,6 +39,21 @@ def register(server, invoke):
         """Count detections in a staged catalog and record a reproducible result."""
         return (SKILL_DIR / "references/catalog-counts.md").read_text(encoding="utf-8")
 
+    @server.resource(
+        "skill://skylog-research/references/imaging.md", mime_type="text/markdown"
+    )
+    def imaging_guide() -> str:
+        """Plan an operator-approved local FITS study and inspect its evidence."""
+        return (SKILL_DIR / "references/imaging.md").read_text(encoding="utf-8")
+
+    @server.resource(
+        "skill://skylog-research/references/investigations.md",
+        mime_type="text/markdown",
+    )
+    def investigations_guide() -> str:
+        """Choose a first question, check an alternative and resume a study."""
+        return (SKILL_DIR / "references/investigations.md").read_text(encoding="utf-8")
+
     @server.resource("skylog://skills/skylog-research", mime_type="text/markdown")
     def research_skill() -> str:
         """Roman hypothesis testing and evidence handoff procedure."""

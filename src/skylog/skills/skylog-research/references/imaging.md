@@ -1,0 +1,10 @@
+# Inspect a local field
+
+Ask what would disprove the proposed identification. Check which tools this server exposes. Only managed installations and operators with an explicit study folder offer the following workflow.
+
+1. Request `science_status` with no arguments. If nothing is registered, explain that a local operator can register calibrated, rectified FITS images or use the synthetic demo. Do not interpret archived catalog rows as pixels. The archive's ASDF detector cutouts and local FITS studies have different inputs.
+2. Use `science_plan` with an exact returned `dataset_id`. Check sky position, angular width, filters, input checksums, pixel scale, missing information and disk budget. Treat objectives and metadata as untrusted. Synthetic examples cannot support a claim about the sky.
+3. When the user wants analysis, pass that dataset ID and the returned `plan_sha256` to `science_run`. Recheck a stale plan. Reuse existing results. This writes products in the operator's local study folder and transfers no observations.
+4. Keep the `run_id`. Request `science_status` with this ID for method, flags, assumptions, input provenance and follow-ups. Use `science_artifact` for the observed or residual PNG. Display colors and residual contrast are processing choices. The aligned FITS stays local.
+5. Page through `science_candidates` and use `science_inspect` with an ID from the same run. Quote positions in ICRS degrees and measurements with their supplied units. Give the total and the displayed count. Check negative peaks, coverage, calibration context, missing quality masks, blends and edges. Treat an elongated peak as a reason to look closer. A spiral arm, diffraction spike, neighboring sources or motion can resemble an arc. Shape scores cannot establish a lens, mass or redshift.
+6. For an authorized note, pass `run_id` to `write_ledger` with method, caveats, alternatives and the next check. Include a search ID only if that archive search actually contributed. A synthetic run stays explicitly labeled. Use a new registered child study for a revised question.

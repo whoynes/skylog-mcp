@@ -1,50 +1,53 @@
-# Skylog desktop plugin
+# Skylog for Codex
 
-The plugin bundles the Skylog research skill, MCP server source and launch configuration. It runs on the computer where you install it. This is a local marketplace package for Codex. It has no hosted endpoint or public directory listing.
+The local plugin brings the Skylog research skill and MCP server into Codex. You install it from a trusted source folder on your computer. It has no public directory listing or hosted endpoint.
 
-**Already connected to Skylog?** The standalone server and the plugin both register as `skylog`. Keep your current connection to use its existing ledger. The installer checks for an enabled standalone server and stops before changing the setup. It does not migrate data or edit your existing server.
+**Already connected?** The plugin and standalone server both register as `skylog`. They keep separate ledgers. Keep your existing connection to use its history. Installation stops if Codex already has an enabled standalone Skylog server. It leaves that connection in place.
 
 ## Install
 
-Install Git, [uv](https://docs.astral.sh/uv/getting-started/installation/), [Docker with Compose v2](https://docs.docker.com/compose/install/) and a current [Codex CLI](https://developers.openai.com/codex/cli/) with `codex plugin add`. Start Docker and make sure the desktop client can find `uv` and `docker` on PATH. Tested on macOS with Codex CLI 0.154.0.
-
-From a trusted Git checkout, run
+1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/), [Docker with Compose v2](https://docs.docker.com/compose/install/) and a [Codex CLI](https://developers.openai.com/codex/cli/) that supports `codex plugin add`. Start Docker. Your desktop app must be able to find both `uv` and `docker` on PATH.
+2. From the [repository](https://github.com/whoynes/skylog-mcp), choose **Code → Download ZIP** and extract it to a permanent location, or use a trusted checkout. The ZIP route works without Git.
+3. Open a terminal in the folder containing `pyproject.toml` and run
 
 ```sh
-git clone https://github.com/whoynes/skylog-mcp.git
-cd skylog-mcp
-uv run --locked python scripts/plugin.py install
+uv run --locked --no-dev skylog plugin install
 ```
 
-The installer builds from the checkout, initializes a private PostgreSQL 17 volume on a random loopback port, registers the local marketplace and installs `skylog@skylog-local` in the current Codex profile. It uses the locked Python dependencies. Initial setup and first launch require internet access. No model API key or AWS account is required by Skylog.
+The installer builds a local marketplace, starts PostgreSQL 17 on a random loopback port, checks that the ledger is readable and adds `skylog@skylog-local` to the current Codex profile. Keep the source directory and its generated marketplace in place. Initial setup and first launch need internet access.
 
-Restart your client or open a fresh session. Try the following prompt.
+Open a new session and ask
 
 > Use Skylog to search Roman program 1054, WFI01, F146. Show two exposures with their guide modes, durations and search ID. Leave the download queue untouched.
 
-To inspect the installation, run `codex plugin list --marketplace skylog-local` and `codex mcp list`. See [plugin packaging](https://developers.openai.com/plugins/build/plugins) for supported local marketplace workflows.
+For the installed plugin list, run `codex plugin list --marketplace skylog-local`. See the [Codex plugin guide](https://developers.openai.com/plugins/build/plugins) for local marketplace details.
 
 ## Data and lifecycle
 
-All projects using the desktop plugin under the same OS account share **one desktop ledger**. Its local password, Compose project ID and catalog cache live in `~/.local/share/skylog/desktop`, outside the versioned plugin directory. Keep this directory private and back it up with the Docker database volume. The ordinary quickstart uses its own checkout-local settings. See [security and transfer limits](../SECURITY.md).
+All projects using the plugin under the same OS account share **one desktop ledger**. Keep `~/.local/share/skylog/desktop` private. Back up this folder together with its Docker database volume. It holds the password, Compose project ID, cache and default local studies. [Review the security notes](../SECURITY.md) before sharing a computer.
 
-From the checkout, use the desktop flag for all ledger and worker commands.
+Run the following commands from the original source folder. The `--desktop` flag selects the plugin's data.
 
-```sh
-uv run --locked python scripts/local.py --desktop cli history --limit 1
-uv run --locked python scripts/local.py --desktop cli work-once
-```
+| Goal | Command |
+| --- | --- |
+| Check readiness | `uv run --locked --no-dev skylog status --desktop` |
+| Stage the oldest catalog request | `uv run --locked --no-dev skylog stage --desktop` |
+| Stop the database | `uv run --locked --no-dev skylog stop --desktop` |
+| Resume or apply database updates | `uv run --locked --no-dev skylog setup --desktop` |
 
-Only run the second command when you want to stage the oldest queued catalog. Check `list_requests` first. Cutouts can transfer up to 73 MB directly on a cold read.
+Check `list_requests` before staging. Cutouts can transfer up to 73 MB directly on a cold read.
 
-- **Update** the trusted checkout and rerun the install command. Keep the checkout and its generated marketplace in place.
-- **Stop** PostgreSQL with `uv run --locked python scripts/local.py --desktop stop`. Resume with `uv run --locked python scripts/local.py --desktop setup` and restart the client. Use the same setup command if the container is stopped after a reboot.
-- **Uninstall** by stopping the database, then running `codex plugin remove skylog@skylog-local` and `codex plugin marketplace remove skylog-local`. The database volume and local state remain available for recovery.
+- **Update** the trusted source in place and repeat the install command. Reopen Codex.
+- **Uninstall** by stopping the desktop database, then running `codex plugin remove skylog@skylog-local` and `codex plugin marketplace remove skylog-local`. Local settings and the database volume remain available for recovery.
 
 ## Build without installing
 
 ```sh
-uv run --locked python scripts/plugin.py build
+uv run --locked --no-dev skylog plugin build
 ```
 
-This creates a portable ZIP under `dist/` and a marketplace under `dist/skylog-local/`. The ZIP contains root `plugin.json` and `mcp.json`, the skill, Python source, lockfile, Compose configuration and licenses. The Python packages and PostgreSQL image are downloaded separately. Building alone does not start Docker or change your Codex profile. Bump the plugin version in [plugin.json](../plugin/plugin.json) for a new distribution.
+This writes a versioned ZIP under `dist/` and a local marketplace under `dist/skylog-local/`. Building leaves Docker and your Codex profile untouched. The ZIP contains the manifests, packaged skill, Python source, lockfile, Compose file and licenses. Python dependencies and the PostgreSQL image are fetched separately. Use the source folder for installation.
+
+Maintainers should review [the plugin source list](../plugin/files.txt) when adding modules, migrations or skill references. The builder reads the same explicit inputs from a checkout and an extracted archive. Keep the plugin and project versions aligned.
+
+[Connection troubleshooting](troubleshooting.md) · [Standalone MCP setup](installation.md)

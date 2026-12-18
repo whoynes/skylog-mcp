@@ -1,17 +1,71 @@
-"""Skylog's first interface is a local command line."""
+"""Skylog commands for managed installations and operator-configured databases."""
 
 import argparse
 import json
 import os
+import sys
+from pathlib import Path
 
-import psycopg
+from . import roman
 
-from . import ledger, roman
+MANAGED = {
+    "setup": "Start the local ledger, check the server and show connection settings",
+    "connect": "Show connection settings for your local MCP client",
+    "status": "Check the local server and ledger without starting containers",
+    "serve": "Run the managed MCP server over stdio",
+    "stage": "Download the oldest queued catalog to the managed cache",
+    "stop": "Stop the managed database and retain your work",
+}
+
+
+def managed(args):
+    # Use the scripts belonging to this installation. Never execute code from
+    # an unrelated current directory when invoked from a standalone wheel.
+    module = Path(__file__).resolve()
+    root = module.parents[2]
+    desktop = getattr(args, "desktop", False)
+    if args.command == "plugin":
+        name, options = "plugin", [args.action]
+    else:
+        name = "local"
+        options = ["--desktop"] if desktop else []
+        options.extend(
+            {"connect": ["config"], "stage": ["cli", "work-once"]}.get(
+                args.command, [args.command]
+            )
+        )
+    script = root / "scripts" / f"{name}.py"
+    if (
+        module != root / "src/skylog/cli.py"
+        or not script.is_file()
+        or script.resolve() != script
+    ):
+        command = "plugin " + args.action if name == "plugin" else args.command
+        raise SystemExit(
+            "This command needs the Skylog source folder. Extract the source ZIP "
+            "and run 'uv run --locked --no-dev skylog "
+            f"{command}{' --desktop' if desktop else ''}' there."
+        )
+    os.execv(sys.executable, [sys.executable, str(script), *options])
 
 
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "science":
+        from .study_cli import main as study_main
+
+        return study_main(argv[1:])
     parser = argparse.ArgumentParser(prog="skylog")
     commands = parser.add_subparsers(dest="command", required=True)
+    for name, help_text in MANAGED.items():
+        command = commands.add_parser(name, help=help_text)
+        if name != "connect":
+            command.add_argument(
+                "--desktop", action="store_true", help="Use the plugin ledger"
+            )
+    plugin = commands.add_parser("plugin", help="Build or install the Codex plugin")
+    plugin.add_argument("action", choices=["build", "install"])
+    commands.add_parser("science", help="Manage local research studies")
     commands.add_parser("init", help="Install the PostgreSQL schema")
     history = commands.add_parser("history", help="Show recent logged searches")
     history.add_argument("--limit", type=int, default=5)
@@ -51,6 +105,13 @@ def main(argv=None):
     )
     export.add_argument("path")
     args = parser.parse_args(argv)
+    if args.command in MANAGED or args.command == "plugin":
+        return managed(args)
+
+    import psycopg
+
+    from . import ledger
+
     url = os.getenv("SKYLOG_DATABASE_URL")
     if not url:
         parser.error("Set SKYLOG_DATABASE_URL first.")
@@ -87,8 +148,6 @@ def main(argv=None):
 
             output = run_batch(conn, parallel=args.parallel)
         elif args.command == "preview":
-            from pathlib import Path
-
             from .preview import fetch_preview
 
             output = fetch_preview(
@@ -103,8 +162,6 @@ def main(argv=None):
             retry(conn, job_id=args.job_id)
             output = {"queued": args.job_id}
         elif args.command == "export":
-            from pathlib import Path
-
             from .analytics import export_parquet
 
             path = Path(args.path).resolve()
