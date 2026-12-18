@@ -1,6 +1,8 @@
 """Exercise approval, storage, evidence and the two-client experience offline."""
 
 import asyncio
+import base64
+import hashlib
 import json
 from types import SimpleNamespace
 
@@ -132,6 +134,67 @@ def test_offline_cli(tmp_path, monkeypatch, capsys):
     )
     assert p == run("plan", "mine") | {"free_bytes": p["free_bytes"]}
     assert run("run", "mine")["run_id"] == p["plan_sha256"]
+    curve = run("demo", "--arc")
+    assert curve["synthetic"] and curve["dataset_id"] == "synthetic-arc"
+    assert curve["run_id"] != item["run_id"] and "roman_rgb" in curve["artifacts"]
+    assert run("demo", "--arc")["reused"]
+    assert run("demo")["run_id"] == item["run_id"]
+
+
+def test_curve_behind_mcp(conn, tmp_path):
+    root = tmp_path / "local"
+    schema = conn.execute("SHOW search_path").fetchone()[0]
+    images = science.arc_demo(tmp_path / "arc")
+    plan = studies.register(root, "arc", images, science.ARC_REQUEST)
+    run = plan["plan_sha256"]
+
+    async def exercise():
+        async with client("viewer", schema, tmp_path, studies=root) as session:
+            await call(session, "science_run", dataset_id="arc", plan_sha256=run)
+            status = await call(session, "science_status", run_id=run)
+            assert status["ridge_screened"] and status["synthetic"]
+            (group,) = status["ridges"]
+            assert group["member_count"] == 7 and group["label"] == "R001"
+            result = await call(
+                session, "science_inspect", run_id=run, candidate_id="R001"
+            )
+            assert result["ridge"] == group
+            assert all(p["y"] < 96 for p in result["members"])
+            for key in [group["id"], group["label"]]:
+                view = await session.call_tool(
+                    "science_artifact",
+                    {
+                        "run_id": run,
+                        "artifact_id": "roman_rgb",
+                        "focus_id": key,
+                        "markers": "ridges",
+                        "zoom": 8,
+                    },
+                )
+                assert not view.isError
+                meta = json.loads(view.content[0].text)
+                assert meta["synthetic"] and meta["preview"]["shape"] == [512, 512]
+                left, top, right, bottom = meta["preview"]["crop_xyxy"]
+                for peak in result["members"]:
+                    x, y = peak["png_xy"]
+                    assert left <= x < right and top <= y < bottom
+            args = {
+                "run_id": run,
+                "references": [{"label": "A", "ra_deg": 150.0, "dec_deg": 2.0}],
+                "radius_arcsec": 5,
+            }
+            check = await call(session, "science_compare_positions", **args)
+            assert check["multiple_matches"] == 1
+            assert (
+                check["rows"][0]["within_radius"]
+                > len(check["rows"][0]["matches"])
+                == 5
+            )
+            path = root / "runs" / run / "aligned.fits"
+            path.write_bytes(path.read_bytes() + b" ")
+            assert (await session.call_tool("science_compare_positions", args)).isError
+
+    asyncio.run(exercise())
 
 
 def test_science_over_stdio(conn, field, tmp_path):
@@ -148,6 +211,7 @@ def test_science_over_stdio(conn, field, tmp_path):
                 "science_inspect",
                 "science_candidates",
                 "science_artifact",
+                "science_compare_positions",
             } <= tools
             assert (await call(session, "science_status"))["datasets"] == ["field"]
             info = await call(session, "science_plan", dataset_id="field")
@@ -173,6 +237,8 @@ def test_science_over_stdio(conn, field, tmp_path):
             rows = await call(session, "science_candidates", run_id=run, limit=2)
             assert rows["total"] == 3 and len(rows["candidates"]) == 2
             peak = rows["candidates"][0]
+            assert rows["next_offset"] == 2
+            assert peak["png_xy"] == [peak["x"], 60 - peak["y"]]
             obj = await call(
                 session, "science_inspect", run_id=run, candidate_id=peak["id"]
             )
@@ -181,7 +247,64 @@ def test_science_over_stdio(conn, field, tmp_path):
                 "science_artifact", {"run_id": run, "artifact_id": "observed"}
             )
             assert not img.isError and img.content[-1].type == "image"
+            view = await session.call_tool(
+                "science_artifact",
+                {
+                    "run_id": run,
+                    "artifact_id": "observed",
+                    "markers": "peaks",
+                    "zoom": 3,
+                    "focus_id": peak["id"],
+                },
+            )
+            assert not view.isError
+            meta = json.loads(view.content[0].text)
+            data = base64.b64decode(view.content[1].data)
+            preview = meta["preview"]
+            assert preview["focus_label"] == peak["label"]
+            assert preview["sha256"] == hashlib.sha256(data).hexdigest()
+            assert preview["bytes"] == len(data)
+            assert preview["width_arcsec"] < 6.6
+            assert meta["sha256"] == json.loads(img.content[0].text)["sha256"]
+            refs = [
+                {"label": label, "ra_deg": peak["ra_deg"], "dec_deg": peak["dec_deg"]}
+                for label in ("1.1", "1.2")
+            ] + [{"label": "far", "ra_deg": 1, "dec_deg": 3}]
+            compare = {"run_id": run, "references": refs, "radius_arcsec": 0.1}
+            matches = await call(session, "science_compare_positions", **compare)
+            assert matches["matched"] == matches["common_coverage"] == 2
+            assert matches["distinct_nearest_peaks"] == 1
+            assert matches["rows"][2]["coverage"] == "outside"
+            assert matches["synthetic"]
             for tool, args in [
+                ("science_compare_positions", dict(compare, references=refs * 12)),
+                ("science_compare_positions", dict(compare, references=refs[:1] * 2)),
+                ("science_compare_positions", dict(compare, radius_arcsec=0)),
+                (
+                    "science_artifact",
+                    {"run_id": run, "artifact_id": "aligned", "zoom": 2},
+                ),
+                (
+                    "science_artifact",
+                    {"run_id": run, "artifact_id": "observed", "zoom": 9},
+                ),
+                (
+                    "science_artifact",
+                    {
+                        "run_id": run,
+                        "artifact_id": "observed",
+                        "focus_id": "other.P001",
+                    },
+                ),
+                (
+                    "science_artifact",
+                    {
+                        "run_id": run,
+                        "artifact_id": "observed",
+                        "markers": "ridges",
+                        "focus_id": peak["id"],
+                    },
+                ),
                 ("science_run", dict(params, plan_sha256="no")),
                 ("science_candidates", {"run_id": run, "limit": True}),
                 ("science_artifact", {"run_id": run, "artifact_id": "../foo"}),

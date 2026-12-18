@@ -21,6 +21,9 @@ src/skylog/roman.py
 src/skylog/science/__init__.py
 src/skylog/science/imaging.py
 src/skylog/science/measurements.py
+src/skylog/science/review.py
+src/skylog/science/ridges.py
+src/skylog/science/views.py
 src/skylog/science_tools.py
 src/skylog/selection.py
 src/skylog/server.py

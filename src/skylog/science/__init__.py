@@ -12,11 +12,13 @@ from astropy.io import fits
 from PIL import Image
 from PIL.PngImagePlugin import PngInfo
 
-from .imaging import BANDS, align, composite, image, residual_rgb, tangent
+from .imaging import BANDS, align, composite, image, residual_rgb, roman_rgb, tangent
 from .measurements import LIMIT, MAX_AXIS_RATIO, MIN_MAJOR_PX, THRESHOLD, measure
+from .ridges import MAX_GROUPS, group_ridges
 
-METHOD = "wfi-cutout/1.0"
+METHOD = "wfi-cutout/1.1"
 DEMO_REQUEST = {"ra_deg": 150.0, "dec_deg": 2.0, "width_arcsec": 6.6}
+ARC_REQUEST = {"ra_deg": 150.0, "dec_deg": 2.0, "width_arcsec": 19.2}
 MAX_OUTPUT_BYTES = 64 * 1024**2
 
 
@@ -105,6 +107,13 @@ def analyze(
     planes = {a["band"]: align(images[a["band"]], a, grid, size) for a in inputs}
     valid = np.logical_and.reduce([np.isfinite(plane) for plane in planes.values()])
     score, candidates, counts, reason = measure(planes, valid, grid, scale)
+    groups = group_ridges(score, candidates, scale, limit=None)
+    ridges = groups[:MAX_GROUPS]
+    counts["ridge_groups"] = len(groups)
+    counts["ridges_returned"] = len(ridges)
+    counts["unavailable_shapes"] = sum(
+        "shape_unavailable" in c["flags"] for c in candidates
+    )
     flags = []
     if not valid.all():
         flags.append("incomplete_common_coverage")
@@ -116,6 +125,8 @@ def analyze(
         flags.append("missing_calibration_context")
     if counts["positive_peaks"] > LIMIT:
         flags.append("candidate_limit")
+    if len(groups) > MAX_GROUPS:
+        flags.append("ridge_limit")
     if reason:
         flags.append(reason)
 
@@ -136,10 +147,13 @@ def analyze(
     hdus.writeto(output / "aligned.fits")
     artifacts = [_artifact(output / "aligned.fits", "application/fits")]
     kind = "Synthetic demonstration" if record["synthetic"] else "Local FITS"
-    for name, raster in (
+    displays = [
         ("observed", composite(planes.values(), valid)),
         ("residual", residual_rgb(score)),
-    ):
+    ]
+    if valid.all() and {"F062", "F106", "F158", "F213"} <= planes.keys():
+        displays.append(("roman_rgb", roman_rgb(planes)))
+    for name, raster in displays:
         path = output / (name + ".png")
         info = PngInfo()
         info.add_text(
@@ -155,10 +169,12 @@ def analyze(
         flags=flags,
         counts=counts,
         candidates=candidates,
+        ridges=ridges,
         artifacts=artifacts,
         parameters={
             "threshold": THRESHOLD,
             "limit": LIMIT,
+            "ridge_limit": MAX_GROUPS,
             "aperture_px": 3,
             "sky_annulus_px": [5, 7],
             "max_axis_ratio": MAX_AXIS_RATIO,
@@ -170,11 +186,14 @@ def analyze(
             "A score is median local contrast in robust scatter units. It is not a probability.",
             "Peaks can blend or fragment. Aperture fluxes lack PSF and aperture corrections.",
             "Elongation is a visual follow-up flag. Trails, blends and edge-on galaxies can mimic arcs.",
+            "Curved groups link peaks by light and geometry alone. Spiral arms can pass. Faint, smooth or fragmented arcs can be missed.",
+            "A single field cannot establish a common source, distance, redshift or lens mass.",
             "Resampling correlates noise. No calibrated flux uncertainties are available.",
         ],
         next_tests=[
             "Check detector masks, calibration and alignment.",
             "Compare independent exposures and nearby sources.",
+            "Test against unrelated fields, diffraction spikes, trails and spiral arms.",
         ],
     )
     # This completion marker is deliberately last.
@@ -223,6 +242,34 @@ def demo(directory: Path) -> dict[str, Path]:
         )
         mask = fits.ImageHDU(np.zeros(a.shape, dtype="uint8"), name="DQ")
         path = target / f"{band}.fits"
+        fits.HDUList([hdu, mask]).writeto(path)
+        images[band] = path
+    return images
+
+
+def arc_demo(directory: Path) -> dict[str, Path]:
+    """A curved filament and a straight streak. No lens or sky data."""
+    target = _prepare(directory)
+    rng = np.random.default_rng(145)
+    y, x = np.mgrid[-100:101, -100:101]
+    grid = tangent(ARC_REQUEST["ra_deg"], ARC_REQUEST["dec_deg"], len(y), 0.1)
+    knots = 1 + 0.5 * np.cos(np.pi * x / 6)
+    taper = np.exp(-0.5 * (np.maximum(abs(x) - 37, 0) / 2) ** 2)
+    curve = knots * taper * np.exp(-0.5 * ((y + 36 - 0.008 * x**2) / 1.1) ** 2)
+    streak = knots * taper * np.exp(-0.5 * ((y - 56) / 1.1) ** 2)
+    center = np.exp(-(x**2 + y**2) / 72)
+    images = {}
+    for band, blue in zip(
+        ("F062", "F106", "F158", "F213"), (1.0, 0.85, 0.6, 0.4), strict=True
+    ):
+        field = blue * curve + 0.5 * streak + (2 - blue) * center
+        field += rng.normal(0, 0.01, field.shape)
+        hdu = fits.PrimaryHDU(field.astype("f4"), grid.to_header())
+        hdu.header.update(
+            BUNIT="MJy/sr", FILTER=band, SYNTHET=True, CRDS_CTX="synthetic"
+        )
+        path = target / f"{band}.fits"
+        mask = fits.ImageHDU(np.zeros(field.shape, dtype="uint8"), name="DQ")
         fits.HDUList([hdu, mask]).writeto(path)
         images[band] = path
     return images

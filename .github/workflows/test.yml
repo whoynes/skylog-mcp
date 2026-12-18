@@ -34,6 +34,7 @@ jobs:
         run: |
           uv run --locked --no-dev skylog plugin build
           uv run --locked --no-dev skylog science demo
+          uv run --locked --no-dev skylog science demo --arc
           uv run --locked --no-dev skylog setup
           uv run --locked --no-dev skylog status
           uv run --locked --no-dev skylog stop

@@ -54,6 +54,8 @@ The search saves metadata locally. Staging a catalog takes a separate action. An
 
 With uv and the source folder, run `uv run --locked --no-dev skylog science demo`. For the plugin, add `--desktop` after `demo`. Open `observed.png` and `residual.png` in the printed directory. The demo contains three **synthetic** sources, including an oval that looks interesting even though there is no lens. [Analyze your own FITS images](docs/studies.md)
 
+**Try the arc screen.** Run `uv run --locked --no-dev skylog science demo --arc` (add `--desktop` for the plugin). Ask your assistant to compare the curved and straight features in `synthetic-arc` and show both clean and marked close-ups. The field contains no lens. [See what the same screen found in a real cluster](docs/research/act-cl0330.md#what-skylog-can-find).
+
 ## Tools
 
 <details>
@@ -79,16 +81,17 @@ With uv and the source folder, run `uv run --locked --no-dev skylog science demo
 </details>
 
 <details>
-<summary>6 local imaging tools in managed installs and configured study folders</summary>
+<summary>7 local imaging tools in managed installs and configured study folders</summary>
 
 | Tool | What your assistant can do |
 | --- | --- |
-| `science_status` | List approved datasets and runs or inspect a previous result. |
+| `science_status` | List approved datasets or find curved groups and limitations in a result. |
 | `science_plan` | Check the approved sky region, inputs and storage. |
 | `science_run` | Analyze a pinned local dataset or reuse its result. |
 | `science_candidates` | Browse measured peaks and shape flags. |
-| `science_inspect` | Review one peak’s measurements and limitations. |
-| `science_artifact` | Verify products and display bounded image previews. |
+| `science_inspect` | Inspect one peak or a sequence of peaks along a curve. |
+| `science_artifact` | Show a field, zoom in or mark peaks and curved groups. |
+| `science_compare_positions` | Compare a completed run with reference coordinates and report misses. |
 
 </details>
 

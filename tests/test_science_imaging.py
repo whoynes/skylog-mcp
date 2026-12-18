@@ -12,6 +12,8 @@ from astropy.wcs import WCS
 from PIL import Image
 
 from skylog import science
+from skylog.science.review import compare_positions, preview
+from skylog.science_tools import ReferencePosition
 
 
 def observation(tmp_path, name, data, dq=None, rotation=False):
@@ -118,6 +120,12 @@ def test_masks_nonfinite_pixels_and_empty_field(tmp_path):
     )
     assert result["counts"]["common_pixels"] == 61**2 - 2
     assert not result["candidates"]
+    center = ReferencePosition(label="center", ra_deg=150.0, dec_deg=2.0)
+    matched = compare_positions(
+        result, (tmp_path / "masked/aligned.fits").read_bytes(), [center], 0.2
+    )
+    assert matched["rows"][0]["coverage"] == "masked"
+    assert matched["matched"] == matched["common_coverage"] == 0
     with fits.open(tmp_path / "masked/aligned.fits") as hdus:
         assert np.isnan(hdus["F062"].data[30, 30])
         assert not hdus["VALID"].data[14, 15]
@@ -137,6 +145,13 @@ def test_flat_masks_and_partial_apertures(tmp_path):
     )
     assert result["status"] == "insufficient_evidence"
     assert "zero_contrast_mad" in result["flags"]
+    center = ReferencePosition(label="center", ra_deg=150.0, dec_deg=2.0)
+    matched = compare_positions(
+        result, (tmp_path / "flat/aligned.fits").read_bytes(), [center], 0.2
+    )
+    assert matched["rows"][0]["coverage"] == "common"
+    assert matched["matched"] == 0
+    assert "nearest_label" not in matched["rows"][0]
     files = science.demo(tmp_path / "input")
     with fits.open(files["F158"], mode="update") as hdus:
         hdus["DQ"].data[40, 42] = 1
@@ -146,6 +161,7 @@ def test_flat_masks_and_partial_apertures(tmp_path):
     assert row["bands"]["F062"]["flux_njy"] is not None
     assert row["shape"]["elongated"] is None
     assert "incomplete_aperture" in row["flags"]
+    assert "shape_unavailable" in row["flags"]
 
 
 def test_limits_and_input_validation(tmp_path, monkeypatch):
@@ -200,3 +216,39 @@ def test_primary_synthetic_marker_is_protected(tmp_path):
     fits.HDUList([primary, plane]).writeto(p)
     with pytest.raises(ValueError, match="SYNTHET"):
         science.plan({"F106": p}, **science.DEMO_REQUEST)
+
+
+def test_zoom_small_image_and_old_study(tmp_path):
+    images = science.demo(tmp_path / "demo")
+    result = science.analyze(
+        images,
+        output=tmp_path / "out",
+        **(science.DEMO_REQUEST | {"width_arcsec": 1.8}),
+    )
+    assert result["shape"] == [17, 17]
+    result.pop("ridges")
+    raw = (tmp_path / "out/observed.png").read_bytes()
+    meta, _ = preview(raw, result, "observed", 512, "peaks", "P001", 8)
+    assert meta["shape"] == [512, 512]
+    assert meta["crop_xyxy"] == [7, 7, 10, 10]
+    with pytest.raises(ValueError, match="ridge_screen_unavailable"):
+        preview(raw, result, "observed", 512, "ridges", None, 1)
+
+
+def test_position_coverage_edges(tmp_path):
+    mask = np.zeros((61, 61), dtype="uint16")
+    mask[30, 1] = 1
+    path = observation(tmp_path, "edge.fits", np.ones(mask.shape), dq=mask)
+    result = science.analyze(
+        {"F062": path}, output=tmp_path / "edge", **science.DEMO_REQUEST
+    )
+    aligned = tmp_path / "edge/aligned.fits"
+    w = WCS(fits.getheader(aligned, 1))
+    refs = [
+        ReferencePosition(label=str(i), ra_deg=ra, dec_deg=dec)
+        for i, (ra, dec) in enumerate(
+            w.all_pix2world([[-0.5, 30], [0.5, 30], [60.5, 30]], 0)
+        )
+    ]
+    rows = compare_positions(result, aligned.read_bytes(), refs, 0.1)["rows"]
+    assert [r["coverage"] for r in rows] == ["common", "masked", "outside"]

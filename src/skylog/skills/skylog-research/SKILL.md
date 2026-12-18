@@ -35,7 +35,7 @@ For a cone count or a repeat measurement, read the [catalog counting guide](refe
 
 ## Inspect candidates
 
-Use roman_cutout with one or two catalog labels for a native calibrated stamp. Check the transfer budget first (up to 73 MB per cold read). Group requests by exposure to reuse the last plane. Record the block hash, image flags and nonfinite pixel count. Black can mean missing data. The PNG repeats detector pixels and uses local contrast. Avoid brightness comparisons between PNGs. Inspect the quality array and independent visits before a discovery claim.
+Use roman_cutout with one or two catalog labels for a native calibrated stamp. Check the transfer budget first (up to 73 MB per cold read). Group requests by exposure to reuse the last plane. Record the block hash, image flags and nonfinite pixel count. Read the display key. Missing measurements appear magenta in current cutouts and black in older versions. The PNG repeats detector pixels and uses local contrast. Avoid brightness comparisons between PNGs. Inspect the quality array and independent visits before a discovery claim.
 
 ## Challenge the result
 

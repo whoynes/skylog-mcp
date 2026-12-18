@@ -119,7 +119,9 @@ def register(root, name, images, request, *, objective="", parent_run_id=None):
                 while chunk := src.read(min(remaining, 1 << 20)):
                     dst.write(chunk)
                     remaining -= len(chunk)
-                _require(remaining == 0 and not src.read(1), "input_changed_during_copy")
+                _require(
+                    remaining == 0 and not src.read(1), "input_changed_during_copy"
+                )
         files = _paths(temp, images)
         info = plan(files, **request)
         record = {
@@ -289,6 +291,8 @@ def inventory(root):
 
 
 def status(root, run_id):
+    from .science.ridges import criteria
+
     _, index, record = _run(root, run_id)
     return {
         **index,
@@ -297,6 +301,32 @@ def status(root, run_id):
         "inputs": record["inputs"],
         "counts": record["counts"],
         "parameters": record["parameters"],
+        "shape": record["shape"],
+        "scale_arcsec": record["scale_arcsec"],
+        "ridges": [_ridge_summary(run_id, group) for group in record.get("ridges", [])],
+        "ridge_screened": "ridges" in record,
+        "ridge_criteria": criteria() if record["method"] == "wfi-cutout/1.1" else None,
+    }
+
+
+def _ridge_summary(run_id, group):
+    return {
+        **{k: v for k, v in group.items() if k != "member_ids"},
+        "id": run_id + "." + group["id"],
+        "label": group["id"],
+        "member_count": len(group["member_ids"]),
+    }
+
+
+def _peak_summary(run_id, record, row):
+    return {
+        **{
+            k: row[k]
+            for k in ("ra_deg", "dec_deg", "score", "flags", "shape", "x", "y")
+        },
+        "label": row["id"],
+        "id": run_id + "." + row["id"],
+        "png_xy": [row["x"], record["shape"][0] - 1 - row["y"]],
     }
 
 
@@ -309,35 +339,57 @@ def candidates(root, run_id, offset, limit):
         "status": index["status"],
         "synthetic": index["synthetic"],
         "total": len(rows),
+        "study_flags": index["flags"],
         "counts": record["counts"],
         "offset": offset,
+        "next_offset": offset + limit if offset + limit < len(rows) else None,
         "candidates": [
-            {k: row[k] for k in ("ra_deg", "dec_deg", "score", "flags", "shape")}
-            | {"id": run_id + "." + row["id"]}
-            for row in rows[offset : offset + limit]
+            _peak_summary(run_id, record, row) for row in rows[offset : offset + limit]
         ],
     }
+
+
+def local_id(run_id, key, record):
+    """Accept a local display label or an ID with this exact run prefix."""
+    for item in record["candidates"] + record.get("ridges", []):
+        if key in (item["id"], run_id + "." + item["id"]):
+            return item["id"]
+    raise StudyError("unknown_candidate_or_ridge")
 
 
 def inspect(root, run_id, candidate_id):
     from .science import inspect as inspect_source
 
     _, index, record = _run(root, run_id)
-    _require(
-        any(run_id + "." + c["id"] == candidate_id for c in record["candidates"]),
-        "unknown_candidate",
-    )
+    label = local_id(run_id, candidate_id, record)
+    for group in record.get("ridges", []):
+        if label == group["id"]:
+            peaks = {p["id"]: p for p in record["candidates"]}
+            return {
+                "run_id": run_id,
+                "synthetic": index["synthetic"],
+                "ridge": _ridge_summary(run_id, group),
+                "member_labels": group["member_ids"],
+                "members": [
+                    _peak_summary(run_id, record, peaks[k])
+                    for k in group["member_ids"][:20]
+                ],
+                "study_flags": record["flags"],
+                "assumptions": record["assumptions"],
+                "next_tests": record["next_tests"],
+            }
+    peak = inspect_source(record, label)
     return {
         "run_id": run_id,
         "synthetic": index["synthetic"],
-        "candidate": inspect_source(record, candidate_id.split(".", 1)[1])
-        | {"id": candidate_id},
+        "candidate": peak | _peak_summary(run_id, record, peak),
     }
 
 
 def _artifact(folder, item):
     allowed = {
         "observed": "observed.png",
+        "roman_rgb": "roman_rgb.png",
         "residual": "residual.png",
         "aligned": "aligned.fits",
     }
@@ -348,16 +400,40 @@ def _artifact(folder, item):
     return raw
 
 
-def artifact(root, run_id, artifact_id):
+def product(root, run_id, artifact_id):
     folder, index, record = _run(root, run_id)
     for item in record["artifacts"]:
         if item["id"] == artifact_id:
-            return {
-                **item,
-                "run_id": run_id,
-                "synthetic": index["synthetic"],
-            }, _artifact(folder, item)
+            return (
+                {
+                    **item,
+                    "run_id": run_id,
+                    "synthetic": index["synthetic"],
+                    "study_flags": index["flags"],
+                },
+                _artifact(folder, item),
+                record,
+            )
     raise StudyError("unknown_artifact")
+
+
+def artifact(root, run_id, artifact_id):
+    info, raw, _ = product(root, run_id, artifact_id)
+    return info, raw
+
+
+def compare(root, run_id, references, radius):
+    from .science.review import compare_positions
+
+    info, raw, record = product(root, run_id, "aligned")
+    return {
+        "run_id": run_id,
+        "method": record["method"],
+        "synthetic": info["synthetic"],
+        "study_flags": record["flags"],
+        "counts": record["counts"],
+        **compare_positions(record, raw, references, radius),
+    }
 
 
 def configured_root(desktop=False):

@@ -29,6 +29,11 @@ def main(argv):
     for name in ("register", "plan", "run"):
         sub[name].add_argument("dataset_id")
     sub["show"].add_argument("run_id")
+    sub["demo"].add_argument(
+        "--arc",
+        action="store_true",
+        help="Compare a curved filament and a straight streak",
+    )
     reg = sub["register"]
     reg.add_argument("--image", action="append", metavar="FILTER=FILE", required=True)
     reg.add_argument("--ra", type=float, required=True, help="ICRS degrees")
@@ -62,16 +67,19 @@ def main(argv):
             )
         else:
             if opts.action == "demo":
-                from .science import DEMO_REQUEST, demo
+                from .science import ARC_REQUEST, DEMO_REQUEST, arc_demo, demo
 
-                opts.dataset_id = "synthetic-demo"
+                opts.dataset_id = "synthetic-arc" if opts.arc else "synthetic-demo"
+                generate, request = (
+                    (arc_demo, ARC_REQUEST) if opts.arc else (demo, DEMO_REQUEST)
+                )
                 if not (root / "datasets" / opts.dataset_id).exists():
                     with tempfile.TemporaryDirectory() as tmp:
                         studies.register(
                             root,
                             opts.dataset_id,
-                            demo(Path(tmp)),
-                            DEMO_REQUEST,
+                            generate(Path(tmp)),
+                            request,
                             objective="Practice on a synthetic field",
                         )
             result = studies.prepare(root, opts.dataset_id)

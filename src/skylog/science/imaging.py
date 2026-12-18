@@ -168,6 +168,34 @@ def composite(stack, valid):
     return rgb[::-1]
 
 
+def roman_rgb(planes):
+    """Display only, with the Figure 1 band assignment and a Skylog stretch."""
+
+    def smooth(a):
+        k = np.exp(-0.5 * (np.arange(-2, 3) / 0.65) ** 2)
+        k /= k.sum()
+        for axis in (0, 1):
+            pad = [(0, 0), (0, 0)]
+            pad[axis] = (2, 2)
+            a = (
+                np.lib.stride_tricks.sliding_window_view(
+                    np.pad(a, pad, mode="reflect"), 5, axis=axis
+                )
+                @ k
+            )
+        return a
+
+    def sky(band):
+        a = planes[band].astype(float)
+        return a - np.median(a)
+
+    rgb = np.dstack(
+        [smooth(sky("F213")), smooth(sky("F158")), smooth(sky("F062") + sky("F106"))]
+    )
+    display = 57 * np.arcsinh(np.maximum(0, rgb[::-1]) * [6.5, 6.3, 9]) + [9, 13, 19]
+    return np.clip(display, 0, 255).astype("uint8")
+
+
 def residual_rgb(score):
     a = np.tanh(np.nan_to_num(score) / 7)[..., None]
     color = (

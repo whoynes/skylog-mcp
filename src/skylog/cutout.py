@@ -22,6 +22,7 @@ from .worker import ENDPOINT
 
 _LOCK = threading.Lock()
 SIDE = 4088
+MISSING_RGB = (255, 0, 178)
 
 
 def _part(uri, size, start, stop):
@@ -108,19 +109,24 @@ def _load(key):
 
 
 def render(pixels, positions, width):
-    x, y = np.rint(np.mean(positions, axis=0)).astype(int)
+    # The crop includes its lower edge and excludes its upper edge.
+    x, y = np.floor(np.mean(positions, axis=0) + 0.5).astype(int)
     left, bottom = x - width // 2, y - width // 2
     if (
         min(left, bottom) < 0
         or max(left, bottom) + width > SIDE
         or any(
-            not (left <= u < left + width and bottom <= v < bottom + width)
+            not (
+                left - 0.5 <= u < left + width - 0.5
+                and bottom - 0.5 <= v < bottom + width - 0.5
+            )
             for u, v in positions
         )
     ):
         raise ValueError("Choose a stamp inside the detector containing both targets")
     patch = pixels[bottom : bottom + width, left : left + width]
-    valid = patch[np.isfinite(patch)]
+    finite = np.isfinite(patch)
+    valid = patch[finite]
     if not valid.size:
         raise ValueError("No finite pixels")
     low, high = np.percentile(valid, [10, 99.95])
@@ -128,8 +134,12 @@ def render(pixels, positions, width):
     values = np.arcsinh(
         30 * np.clip((patch.astype(float) - low) / scale, 0, 1)
     ) / np.arcsinh(30)
-    values[~np.isfinite(patch)] = 0
-    image = Raster.fromarray(np.nan_to_num(255 * values[::-1], nan=0).astype("uint8"))
+    # A black pixel can be a valid measurement below the display floor.
+    # Reserve a color outside the grayscale ramp for absent measurements.
+    values[~finite] = 0
+    rgb = np.repeat((255 * values).astype("uint8")[..., None], 3, axis=2)
+    rgb[~finite] = MISSING_RGB
+    image = Raster.fromarray(rgb[::-1])
     return image, (int(left), int(bottom))
 
 
@@ -161,20 +171,43 @@ def cutout(db, key, labels, width):
     stamp.resize((width * factor,) * 2, Raster.Resampling.NEAREST).save(
         out, format="PNG"
     )
+    missing = int(
+        (~np.isfinite(data[bottom : bottom + width, left : left + width])).sum()
+    )
+    warnings = ["missing_quality_mask"]
+    if missing:
+        warnings.append("nonfinite_pixels")
+    if any(row[3] is None for row in rows):
+        warnings.append("image_flags_unavailable")
+    if any(row[3] for row in rows):
+        warnings.append("image_flags_present")
     metadata = {
         "product": f"{key}_cal.asdf",
         "science_block_sha256": digest,
         "catalog_sha256": job["sha256"],
         "native_width": width,
-        "nonfinite_pixels": int(
-            (~np.isfinite(data[bottom : bottom + width, left : left + width])).sum()
-        ),
+        "nonfinite_pixels": missing,
+        "nonfinite_rgb": MISSING_RGB,
+        "warnings": warnings,
         "display_zoom": factor,
+        "display_coordinates": "Zero-based PNG pixel centers from top left, +Y down.",
         "detector_origin_lower_left": [left, bottom],
         "targets": [
-            {"label": r[0], "x": r[1], "y": r[2], "image_flags": r[3]} for r in rows
+            {
+                "label": label,
+                "x": x,
+                "y": y,
+                "image_flags": flags,
+                # Each detector pixel spans a factor × factor block in the PNG.
+                "display_x": (x - left + 0.5) * factor - 0.5,
+                "display_y": (bottom + width - 0.5 - y) * factor - 0.5,
+            }
+            for label, x, y, flags in rows
         ],
-        "display": "Detector +Y up. Local asinh stretch, nonfinite pixels black. No DQ mask. Inspect flags before interpretation. Not for photometry.",
+        "display": (
+            "Detector +Y up. Local asinh stretch. Magenta marks nonfinite pixels. "
+            "No DQ mask. Inspect flags before interpretation. Unsuitable for photometry."
+        ),
     }
     return [
         json.dumps(metadata, allow_nan=False),

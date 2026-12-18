@@ -16,6 +16,20 @@ With a [connected client](installation.md), try this after running the demo.
 
 Client settings determine what is sent to the AI provider. Only register material you are comfortable sharing with your connected clients. A shape flag prioritizes closer inspection. It cannot tell a lens from a trail, blended neighbors or a galaxy seen edge-on.
 
+## Follow a curve
+
+Try a second exercise. This one contains a synthetic curved filament, a straight streak and a bright central source. It uses no gravitational model.
+
+```sh
+uv run --locked --no-dev skylog science demo --arc
+```
+
+For the Codex plugin, append `--desktop`. Then ask your assistant
+
+> Use the synthetic-arc dataset. Show the observed image first. Describe the strongest curved and straight features. Inspect any curved groups. Show the same close-up twice, first clean and then with group markers. Which feature did the screen skip? What else might fool it?
+
+Look for seven bright spots along one curve and a separate straight streak. The straight streak has elongated peaks too. The curve screen uses the pattern across several peaks. A spiral arm can pass this test, and a smooth arc with few peaks can fail it. [See the real ACT example](research/act-cl0330.md#what-skylog-can-find).
+
 ## Use your own data
 
 The [FITS guide](science/imaging.md) lists supported inputs and a registration example. Registration is a local command that copies chosen files and fixes the field center, size and bands. Supply one to five calibrated FITS images with valid sky coordinates. Raw archive data and the JPEGs in the gallery need different workflows. Skylog will never derive calibrated brightness from those JPEGs.
@@ -24,7 +38,9 @@ The [FITS guide](science/imaging.md) lists supported inputs and a registration e
 2. Run `science register` as shown in the guide. Include `--objective` to record the question. For a follow-up add `--parent RUN_ID` to the registration. Verify earlier evidence before continuing. Each registration owns a private copy of its inputs.
 3. Ask the assistant to use `science_plan` with that dataset ID. Review the supplied filters, input hashes, sky region, pixel scale, resource limits and flags. A plan downloads nothing. It does not guarantee full coverage.
 4. For an authorized analysis, `science_run` takes the ID and current plan digest. This synchronous operation writes a local result or reopens the matching run. `science_status` lists the latest 20 registrations and completed runs or reads one known run. Use `science_candidates` for pages of up to 20 measured peaks, then pass the exact returned candidate ID and run ID to `science_inspect`.
-5. Use `science_artifact` with `observed` or `residual` for a preview up to 1024 pixels. `aligned` returns FITS file metadata and the original digest. The FITS pixels stay on disk. All artifact hashes refer to original files before any preview resizing.
+5. Open `science_artifact` with `observed` first. Record what you see before using overlays. For a close-up, pass `focus_id` from the same run and `zoom` from 1 to 8. Compare the clean image with `markers` set to `ridges`, `peaks` or `both`. Short labels such as `R001` are local to a run. Use full IDs in notes. The image starts at the top left. The original hash and the delivered preview hash are separate. The aligned FITS file stays on disk.
+6. Look in `science_status` for curved groups. Pass a group ID to `science_inspect` for its ordered peak labels, length, turn and caveats. Check the total counts and any caps. Older runs have no curve screen. Plan the dataset again to use version 1.1 while retaining the original evidence.
+7. Only after measuring the image, use `science_compare_positions` with your own reference coordinates. Report the search radius, misses, ambiguous matches and missing coverage. [Read the method](science/imaging.md#check-reference-positions).
 
 ## Return to an investigation
 

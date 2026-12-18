@@ -36,7 +36,7 @@ Call `roman_cutout` with
 {"file_set":"r0105401002001001001_0002_wfi01_f146","labels":[1771,2176],"width":35}
 ```
 
-The first call can take over a minute. The PNG uses local contrast and nearest-neighbor magnification. Detector +Y points up. Check the returned catalog hash, nonfinite count and image flags. Both example labels have image flags of 6. Dark pixels can represent missing values. The server reads the science plane without a data-quality mask.
+The first call can take over a minute. The PNG uses local contrast and nearest-neighbor magnification. Detector +Y points up. Check the returned catalog hash, nonfinite count and image flags. Both example labels have image flags of 6. Check the display key. Current cutouts mark nonfinite pixels in magenta, while older displays used black. Each target includes display_x and display_y, measured from the top left of the enlarged PNG. The server reads the science plane without a data-quality mask.
 
 Two visible peaks alone cannot establish a binary, variability or gravitational lensing. Before reporting a candidate, inspect the quality array, model the point-spread function and verify the positions in independently registered visits. Use `write_ledger` to record the search ID, product, cuts, caveats and next test.
 

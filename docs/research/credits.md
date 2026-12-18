@@ -32,6 +32,12 @@ For example, one ACT input is `r01061_p_v01001001004001_054m53x60y62_f062`. The 
 
 The [North detection panel](../assets/north-detections.jpg) adds selected outlines, fitted light components and two 10″ views of the central region. The marked regions came from a separate search for tangential blue features. Removing foreground light can also remove real source light.
 
+## ACT field comparison
+
+The [ridge view](../assets/act-ridge.png) is a Skylog MCP preview of the five-filter observation, with a nearest-neighbor 2× crop and open markers at measured peak centers. The [reference plate](../assets/act-reference.png) uses the four-filter channel assignment from Figure 1 of [Furtak et al. (2026)](https://arxiv.org/html/2612.25143v1). The [reference list](act-positions.json) transcribes the IDs and decimal ICRS coordinates from Table 1. It is used only after detection.
+
+For the plate, Skylog used median-subtracted F213 in red, F158 in green and F062 + F106 in blue. Skylog chose the smoothing and stretch. We projected and cropped the authors’ released critical curves for redshifts 1.454 and 10 into the image coordinates and styled the overlays. The curves depend on their lens model, which also used Euclid data. The [model attribution and CC BY 4.0 license](#the-two-knot-comparison) apply to these overlays. The plate contains no raster from the paper.
+
 ## The two-knot comparison
 
 The [ACT illustration](../assets/act-knots.png) is a Skylog rendering from Roman observations and a public model. Its left panel uses F213, F158 and F062 + F106 for red, green and blue, respectively. Its small cutouts show F062 + F106. This is a different display recipe from the five-filter gallery image.

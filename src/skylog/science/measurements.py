@@ -3,7 +3,7 @@
 import numpy as np
 
 THRESHOLD = 5.5
-LIMIT = 100
+LIMIT = 300
 MAX_AXIS_RATIO = 0.5
 MIN_MAJOR_PX = 1.5
 
@@ -111,6 +111,8 @@ def _candidate(x, y, score, grid, planes, scale):
     flags = []
     if any(b["flux_njy"] is None for b in bands.values()):
         flags.append("incomplete_aperture")
+    if shape["elongated"] is None:
+        flags.append("shape_unavailable")
     if shape["elongated"]:
         flags.append("elongated_candidate")
     ra, dec = grid.all_pix2world([[x, y]], 0)[0]
