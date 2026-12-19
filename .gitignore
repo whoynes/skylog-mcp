@@ -1,20 +1,26 @@
 .venv/
-.env*
-!.env.example
 __pycache__/
+*.py[cod]
 *.egg-info/
 .pytest_cache/
 .ruff_cache/
-*.asdf
-*.fits
-*.parquet
+build/
 dist/
-.DS_Store
-
-.skylog/
 /target/
 
+# OS and editor metadata
+.DS_Store
+._*
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
+
 # Local credentials, client configuration and private research exports
+.env*
+!.env.example
+.skylog/
 /.aws/
 /.codex/
 /.mcp.json
@@ -22,13 +28,12 @@ dist/
 *.key
 *.pgdump
 *.dump
-/research/private/
-
-# Retain local investigations. Only reviewed public studies belong in source archives.
-/research/*
-!/research/h001/
+/research/
 /audits/
+*.asdf
+*.fits
 *.fits.gz
+*.parquet
 *.npz
 *.npy
 *.asdf.gz

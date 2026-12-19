@@ -8,7 +8,7 @@ import pytest
 import requests
 from astropy.table import MaskedColumn, Table
 
-from skylog import discovery
+from skylog import discovery, roman
 from skylog.discovery import DiscoveryError
 
 
@@ -25,7 +25,7 @@ def test_connect_and_read_timeouts_for_mast(monkeypatch):
         response._content = json.dumps(
             [
                 {"column_name": column, "qual_type": "string", "description": ""}
-                for column in discovery.roman.COLUMNS
+                for column in roman.COLUMNS
             ]
         ).encode()
         return response
@@ -144,7 +144,7 @@ def test_validate_targets_locally(resolver, args):
 @pytest.fixture
 def archive(monkeypatch):
     search = Mock(return_value=[])
-    monkeypatch.setattr(discovery.roman, "search", search)
+    monkeypatch.setattr(roman, "search", search)
     return search
 
 
@@ -281,7 +281,7 @@ def test_survey_bounds_and_deduplicates(monkeypatch, archive, ids, issue):
 @pytest.fixture
 def manifest(monkeypatch):
     client = Mock()
-    monkeypatch.setattr(discovery.roman, "RomanArchive", Mock(return_value=client))
+    monkeypatch.setattr(roman, "RomanArchive", Mock(return_value=client))
     return client.get_product_list
 
 

@@ -12,7 +12,8 @@ from astropy.io import fits
 from PIL import Image
 from PIL.PngImagePlugin import PngInfo
 
-from .imaging import BANDS, align, composite, image, residual_rgb, roman_rgb, tangent
+from ..upstream import IMAGING_FILTERS
+from .imaging import align, composite, image, residual_rgb, roman_rgb, tangent
 from .measurements import LIMIT, MAX_AXIS_RATIO, MIN_MAJOR_PX, THRESHOLD, measure
 from .ridges import MAX_GROUPS, group_ridges
 
@@ -39,7 +40,7 @@ def plan(
     images: Mapping[str, Path], *, ra_deg: float, dec_deg: float, width_arcsec: float
 ) -> dict:
     """Validate local headers and pin every input before producing any cutouts."""
-    if not 1 <= len(images) <= 5 or not set(images).issubset(BANDS):
+    if not 1 <= len(images) <= 5 or not set(images).issubset(IMAGING_FILTERS):
         raise ValueError("Supply one to five distinct WFI imaging bands")
     for value in [ra_deg, dec_deg, width_arcsec]:
         if type(value) not in (int, float) or not math.isfinite(value):

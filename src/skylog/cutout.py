@@ -3,19 +3,26 @@
 import hashlib
 import re
 
-import asdf
 import numpy as np
 import requests
 from PIL import Image as Raster
-
-from .roman import ENDPOINT
 
 SIDE = 4088
 MISSING_RGB = (255, 0, 178)
 MAX_IMAGE_BYTES = 73_000_000
 
 
+class ImageInputError(ValueError):
+    """Safe guidance for a known image selection problem."""
+
+
+class MissingWCS(ValueError):
+    """Product cannot supply a reliable sky-to-detector transform."""
+
+
 def _part(uri, size, start, stop):
+    from .roman import ENDPOINT
+
     if not 0 <= start < stop <= size or stop - start > 72_000_000:
         raise ValueError("Invalid byte range")
     with requests.get(
@@ -85,6 +92,8 @@ def science_bytes(uri, size, read):
 
 def decode_plane(subset, filename):
     """Read the verified compact science subset. No DQ array is present."""
+    import asdf
+
     with asdf.open(
         subset,
         lazy_load=True,

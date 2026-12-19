@@ -6,10 +6,9 @@ import math
 from pathlib import Path
 from typing import Annotated, Literal, get_args
 
-import duckdb
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from .catalog import CatalogInputError
+from .catalog import CatalogInputError, catalog_connection
 
 NumericColumn = Literal[
     "ra",
@@ -152,6 +151,8 @@ def _stages(selection):
 
 def select_sources(path: Path, selection: CatalogSelection, limit: int) -> dict:
     """Count all rows and return at most 100 sample rows from a verified local file."""
+    import duckdb
+
     if type(limit) is not int or not 0 <= limit <= 100:
         raise ValueError("limit must be between 0 and 100")
     stages = list(_stages(selection))
@@ -168,8 +169,7 @@ def select_sources(path: Path, selection: CatalogSelection, limit: int) -> dict:
         ]
         reason = "CASE " + " ".join(clauses) + " ELSE 0 END"
     params = [value for _, _, values in stages for value in values]
-    config = {"threads": "1", "memory_limit": "256MB", "max_temp_directory_size": "0B"}
-    with duckdb.connect(":memory:", config=config) as db:
+    with catalog_connection() as db:
         try:
             sources = db.read_parquet(str(path))
             schema = dict(zip(sources.columns, map(str, sources.types), strict=True))

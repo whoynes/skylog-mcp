@@ -2,20 +2,31 @@
 
 from pathlib import Path
 
+from .upstream import IMAGING_FILTERS
+
 
 class CatalogInputError(ValueError):
     """Safe client guidance. Use only controlled text and allowlisted fields."""
 
 
+def catalog_connection():
+    """Use the same bounded in-memory DuckDB session policy for all catalogs."""
+    import duckdb
+
+    return duckdb.connect(
+        ":memory:",
+        config={
+            "threads": "1",
+            "memory_limit": "256MB",
+            "max_temp_directory_size": "0B",
+        },
+    )
+
+
 def require_distinct_bands(left: dict, right: dict):
     """Reject unknown or identical bands even before a cold download."""
-    from .instruments import AREA
-
     bands = [item.get("optical_element") for item in (left, right)]
-    known = {
-        band for detector in AREA["detectors"].values() for band in detector["peak_m2"]
-    }
-    if len(set(bands)) != 2 or not known.issuperset(bands):
+    if bands[0] == bands[1] or any(band not in IMAGING_FILTERS for band in bands):
         raise CatalogInputError(
             "Two distinct recorded WFI imaging filters are required."
         )

@@ -48,6 +48,17 @@ def test_documentation_links():
         ROOT / "CHANGELOG.md",
         *(ROOT / "docs").rglob("*.md"),
     ]:
-        for target in re.findall(r"\]\(([^)]+)\)", path.read_text()):
-            if "://" not in target and not target.startswith("#"):
-                assert (path.parent / target.split("#")[0]).exists(), (path, target)
+        for target in re.findall(r'(?:\]\(|(?:href|src)=")([^")]+)', path.read_text()):
+            if "://" in target:
+                continue
+            name, _, fragment = target.partition("#")
+            destination = path.parent / name if name else path
+            assert destination.exists(), (path, target)
+            if fragment:
+                headings = re.findall(
+                    r"^#+ (.+)$", destination.read_text(), re.MULTILINE
+                )
+                assert fragment in {
+                    re.sub(r"[^\w -]", "", title.lower()).replace(" ", "-")
+                    for title in headings
+                }, (path, target)

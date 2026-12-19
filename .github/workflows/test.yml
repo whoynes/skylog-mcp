@@ -13,6 +13,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+      - name: Check for committed local artifacts
+        run: |
+          git ls-files --cached --ignored --exclude-per-directory=.gitignore > "$RUNNER_TEMP/ignored-files"
+          if test -s "$RUNNER_TEMP/ignored-files"; then
+            cat "$RUNNER_TEMP/ignored-files"
+            exit 1
+          fi
       - uses: astral-sh/setup-uv@v7
       - run: uv sync --locked --python ${{ matrix.python }}
       - run: uv run --locked ruff check

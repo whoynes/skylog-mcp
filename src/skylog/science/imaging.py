@@ -10,7 +10,6 @@ from astropy.io import fits
 from astropy.wcs import WCS
 from astropy.wcs.utils import proj_plane_pixel_scales
 
-BANDS = ("F062", "F087", "F106", "F129", "F146", "F158", "F184", "F213")
 MAX_INPUT_BYTES = 128 * 1024**2
 MISSING = (30, 41, 59)
 

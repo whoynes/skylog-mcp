@@ -1,6 +1,6 @@
 # Contributing to Skylog
 
-Start with the [quickstart](README.md#quickstart). The [live search](README.md#run-a-live-search) contacts STScI. Default tests use synthetic inputs.
+Start with the [quickstart](README.md#quickstart). The [field search](docs/field-guide.md#find-a-field) contacts STScI. Default tests use synthetic inputs.
 
 Small fixes can go straight to a pull request. For a new tool, archive or investigation, [open an issue](https://github.com/whoynes/skylog-mcp/issues/new/choose) first so others can check the scope, data volume and proposed evidence.
 
@@ -23,8 +23,8 @@ Use synthetic inputs and temporary cache and study directories for automated tes
 | MCP contracts | [server](src/skylog/server.py), [stdio tests](tests/test_local_protocol.py) |
 | Archive and products | [discovery](src/skylog/discovery.py), [cache](src/skylog/local_cache.py), [Roman metadata](src/skylog/roman.py) |
 | Catalogs and pixels | [catalogs](src/skylog/local_products.py), [detector images](src/skylog/local_imaging.py) |
-| Reproducible studies | [H-001](research/h001/README.md), [research skill](src/skylog/skills/skylog-research/SKILL.md) |
-| Third-party routines | [source inventory](src/skylog/upstream/NOTICE.md), [file checks](src/skylog/source_review.py) |
+| Reproducible studies | [Local FITS studies](docs/studies.md), [research skill](src/skylog/skills/skylog-research/SKILL.md) |
+| Third-party sources | [Revisions, checksums and licenses](src/skylog/upstream/NOTICE.md) |
 
 Keep MCP inputs bounded. Preserve existing tool names and return shapes. For a new download, document the host, byte limit, cache lifetime and behavior on partial failure. See [security](SECURITY.md).
 

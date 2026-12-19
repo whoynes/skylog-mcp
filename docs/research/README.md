@@ -15,7 +15,7 @@ Can you spot the thin blue arc curling under the bright galaxy on the left? Both
 
 | Investigation | What to look for |
 | --- | --- |
-| [Galactic bulge · Why did the star count change?](galactic-bulge.md) | A small change to the counting rule reverses the result. Start here for an exercise you can repeat with Skylog. |
+| [Galactic bulge · Compare two catalogs](galactic-bulge.md) | Adding a detection threshold reverses which exposure has more catalog entries. |
 | [Abell 3128 · Which peaks deserve a closer look?](abell-3128.md) | See how the orientations of thousands of galaxies reveal a pattern across the sky. |
 | [COSMOS Group 193 · When should we stop?](cosmos.md) | An image can cover the entire field and still contain too few useful galaxies to weigh a group. |
 

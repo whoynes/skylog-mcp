@@ -10,11 +10,12 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
-RESERVE = 5_000_000_000
+from .local_cache import RESERVE_BYTES
+from .upstream import IMAGING_FILTERS
+
 MAX_OUTPUT = 64 << 20
 NAME = re.compile(r"[a-z][a-z0-9_-]{0,47}")
 DIGEST = re.compile(r"[0-9a-f]{64}")
-BANDS = {"F062", "F087", "F106", "F129", "F146", "F158", "F184", "F213"}
 
 
 class StudyError(ValueError):
@@ -52,7 +53,9 @@ def _read(path, limit, digest=None):
 
 
 def _space(root, size):
-    _require(shutil.disk_usage(root).free >= RESERVE + size, "insufficient_disk_space")
+    _require(
+        shutil.disk_usage(root).free >= RESERVE_BYTES + size, "insufficient_disk_space"
+    )
 
 
 def _time():
@@ -85,7 +88,9 @@ def _publish(root, target):
 
 
 def _paths(folder, bands):
-    _require(1 <= len(bands) <= 5 and set(bands) <= BANDS, "invalid_filters")
+    _require(
+        1 <= len(bands) <= 5 and set(bands).issubset(IMAGING_FILTERS), "invalid_filters"
+    )
     files = {b: folder / (b + ".fits") for b in sorted(bands)}
     for p in files.values():
         _require(
@@ -100,7 +105,10 @@ def register(root, name, images, request, *, objective="", parent_run_id=None):
     from .science import plan
 
     _require(NAME.fullmatch(name), "invalid_dataset_id")
-    _require(1 <= len(images) <= 5 and set(images) <= BANDS, "invalid_filters")
+    _require(
+        1 <= len(images) <= 5 and set(images).issubset(IMAGING_FILTERS),
+        "invalid_filters",
+    )
     _require(len(objective) <= 500, "objective_too_long")
     if parent_run_id:
         status(root, parent_run_id)
@@ -162,7 +170,7 @@ def prepare(root, name):
         "dataset": data,
         "analysis": info,
         "network_bytes": 0,
-        "reserve_bytes": RESERVE,
+        "reserve_bytes": RESERVE_BYTES,
     }
     digest = _digest(_json(result))
     target = root / "runs" / digest
