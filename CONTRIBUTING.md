@@ -23,7 +23,7 @@ Use synthetic inputs and temporary cache and study directories for automated tes
 | MCP contracts | [server](src/skylog/server.py), [stdio tests](tests/test_local_protocol.py) |
 | Archive and products | [discovery](src/skylog/discovery.py), [cache](src/skylog/local_cache.py), [Roman metadata](src/skylog/roman.py) |
 | Catalogs and pixels | [catalogs](src/skylog/local_products.py), [detector images](src/skylog/local_imaging.py) |
-| Reproducible studies | [Local FITS studies](docs/studies.md), [research skill](src/skylog/skills/skylog-research/SKILL.md) |
+| Reproducible studies | [Local FITS studies](docs/studies.md), [research skill](src/skylog/plugin/skills/skylog-research/SKILL.md) |
 | Third-party sources | [Revisions, checksums and licenses](src/skylog/upstream/NOTICE.md) |
 
 Keep MCP inputs bounded. Preserve existing tool names and return shapes. For a new download, document the host, byte limit, cache lifetime and behavior on partial failure. See [security](SECURITY.md).
@@ -53,7 +53,7 @@ Build from a clean checkout and check the packaged runtime against the inventory
 ```sh
 uv build
 uv run --locked python scripts/check_release.py
-uv run --locked python scripts/check_standalone.py dist/skylog_mcp-0.3.0-py3-none-any.whl
+uv run --locked python scripts/check_standalone.py dist/skylog_mcp-0.3.1-py3-none-any.whl
 uv run --locked --no-dev skylog plugin build
 ```
 

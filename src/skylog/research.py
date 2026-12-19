@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-SKILL_DIR = Path(__file__).parent / "skills/skylog-research"
+SKILL_DIR = Path(__file__).parent / "plugin/skills/skylog-research"
 SKILL = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
 
 

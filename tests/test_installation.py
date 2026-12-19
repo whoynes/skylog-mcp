@@ -37,6 +37,13 @@ def test_standalone_cli_never_runs_scripts_from_cwd(tmp_path, monkeypatch):
     execute.assert_not_called()
 
 
+def test_plugin_client_selection(monkeypatch):
+    execute = Mock()
+    monkeypatch.setattr(os, "execv", execute)
+    cli.main(["plugin", "install", "claude-code"])
+    assert execute.call_args.args[1][-2:] == ["install", "claude-code"]
+
+
 def test_clear_cache_requires_confirmation(monkeypatch, tmp_path):
     monkeypatch.setenv("SKYLOG_CACHE_DIR", str(tmp_path))
     clear = Mock()

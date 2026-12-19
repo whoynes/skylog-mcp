@@ -19,11 +19,11 @@ src/skylog/science/views.py
 src/skylog/science_tools.py
 src/skylog/selection.py
 src/skylog/server.py
-src/skylog/skills/skylog-research/SKILL.md
-src/skylog/skills/skylog-research/agents/openai.yaml
-src/skylog/skills/skylog-research/references/catalog-counts.md
-src/skylog/skills/skylog-research/references/imaging.md
-src/skylog/skills/skylog-research/references/investigations.md
+src/skylog/plugin/skills/skylog-research/SKILL.md
+src/skylog/plugin/skills/skylog-research/agents/openai.yaml
+src/skylog/plugin/skills/skylog-research/references/catalog-counts.md
+src/skylog/plugin/skills/skylog-research/references/imaging.md
+src/skylog/plugin/skills/skylog-research/references/investigations.md
 src/skylog/studies.py
 src/skylog/study_cli.py
 src/skylog/upstream/NOTICE.md

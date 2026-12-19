@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "skylog",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Find Roman observations, inspect calibrated images and compare source catalogs with your AI assistant.",
   "extensions": {
     "com.openai": {

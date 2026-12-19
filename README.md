@@ -2,7 +2,7 @@
 
 Skylog is a local MCP server for the Nancy Grace Roman Space Telescope archive. Your AI assistant can find exposures, compare calibrated images and match catalog sources across filters.
 
-[Quickstart](#quickstart) · [Research skill](src/skylog/skills/skylog-research/) · [Gallery](docs/research/README.md) · [Docs](docs/README.md)
+[Quickstart](#quickstart) · [Research skill](src/skylog/plugin/skills/skylog-research/) · [Gallery](docs/research/README.md) · [Docs](docs/README.md)
 
 <p align="center">
   <a href="docs/assets/north.jpg"><img src="docs/assets/north.jpg" width="160" alt="Five-filter research composite of the North field with two bright central peaks."></a>
@@ -40,7 +40,7 @@ codex mcp add skylog -- uv run --locked --no-dev --directory "$PWD" skylog-mcp
 | [Compare the images](docs/research/credits.md#whirlpool-galaxy) at the same position. | MAST flagged both exposures as truncated. The image headers disagreed. |
 | [Count detections](docs/research/credits.md#whirlpool-galaxy) within 15 arcseconds in F062. | 422 of 34,293 detections fell inside the circle before quality cuts. |
 
-The [research skill](src/skylog/skills/skylog-research/) guides your assistant through quality checks and alternative explanations. Standalone clients can use the `investigate` prompt. Connect [NASA IMPACT’s Astroquery MCP](https://github.com/NASA-IMPACT/astroquery-mcp) for other catalogs and literature.
+The [research skill](src/skylog/plugin/skills/skylog-research/) guides your assistant through quality checks and alternative explanations. Standalone clients can use the `investigate` prompt. Connect [NASA IMPACT’s Astroquery MCP](https://github.com/NASA-IMPACT/astroquery-mcp) for other catalogs and literature.
 
 Skylog reuses verified files in a 512 MiB cache and keeps no search history. Each new image can transfer up to 73 MB. Skylog checks for a 5 GB free-space reserve. [Download controls](docs/installation.md#control-downloads) · [More prompts](docs/field-guide.md)
 

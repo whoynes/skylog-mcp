@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "Cite Skylog when using its code. Cite the original observations, catalogs and scientific models separately."
 title: Skylog
 type: software
-version: 0.3.0
+version: 0.3.1
 authors:
   - name: Skylog contributors
 repository-code: https://github.com/whoynes/skylog-mcp

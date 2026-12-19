@@ -32,7 +32,7 @@ The client starts and stops the server. A terminal running `skylog-mcp` directly
 If you already have the built wheel, use it directly. For instance, set the MCP command to `uvx` and use these arguments, replacing the path with the absolute path to your file.
 
 ```json
-["--from", "/absolute/path/to/skylog_mcp-0.3.0-py3-none-any.whl", "skylog-mcp"]
+["--from", "/absolute/path/to/skylog_mcp-0.3.1-py3-none-any.whl", "skylog-mcp"]
 ```
 
 A wheel resolves compatible dependencies on first use. The source route pins the full environment. Building or installing the Codex plugin requires the source tree.

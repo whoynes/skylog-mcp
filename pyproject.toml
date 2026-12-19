@@ -1,6 +1,6 @@
 [project]
 name = "skylog-mcp"
-version = "0.3.0"
+version = "0.3.1"
 description = "Explore Roman Space Telescope observations, inspect calibrated images and compare catalogs with your AI assistant."
 readme = "README.md"
 license = "MIT"
@@ -37,7 +37,10 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/skylog"]
-exclude = ["/src/skylog/scene", "/src/skylog/training"]
+exclude = [
+    "/src/skylog/scene", "/src/skylog/training",
+    "/src/skylog/plugin/*.json", "/src/skylog/plugin/README.md",
+]
 
 [tool.hatch.build.targets.sdist]
 include = [
@@ -47,12 +50,12 @@ include = [
     "/pyproject.toml",
 ]
 exclude = [
-    "/src/skylog/scene", "/src/skylog/training", "/src/skylog/skills",
+    "/src/skylog/scene", "/src/skylog/training", "/src/skylog/plugin/skills",
     "/tests/test_scene.py", "/tests/test_training.py",
 ]
 
 [tool.hatch.build.targets.sdist.force-include]
-"src/skylog/skills" = "src/skylog/skills"
+"src/skylog/plugin/skills" = "src/skylog/plugin/skills"
 
 [dependency-groups]
 dev = ["pytest>=8,<10", "ruff>=0.11"]

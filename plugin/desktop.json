@@ -1,0 +1,22 @@
+{
+  "manifest_version": "0.4",
+  "name": "skylog",
+  "display_name": "Skylog",
+  "description": "Explore Roman Space Telescope observations, inspect calibrated images and compare source catalogs.",
+  "author": { "name": "Skylog contributors" },
+  "homepage": "https://github.com/whoynes/skylog-mcp",
+  "license": "MIT",
+  "server": {
+    "type": "uv",
+    "entry_point": "src/server.py",
+    "mcp_config": {
+      "command": "uv",
+      "args": ["run", "--locked", "--no-dev", "--directory", "${__dirname}", "src/server.py"]
+    }
+  },
+  "compatibility": {
+    "runtimes": { "python": ">=3.11" }
+  },
+  "tools_generated": true,
+  "prompts_generated": true
+}

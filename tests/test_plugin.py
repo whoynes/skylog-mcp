@@ -48,7 +48,7 @@ def test_portable_package(tmp_path):
             "references/investigations.md",
         ):
             name = f"skills/skylog-research/{path}"
-            assert z.read(name) == z.read("src/skylog/" + name)
+            assert z.read(name) == z.read("src/skylog/plugin/" + name)
         for name in (
             "LICENSE",
             "uv.lock",
@@ -70,9 +70,9 @@ def test_portable_package(tmp_path):
             for name in runtime
         )
         skills = [
-            n.removeprefix("src/skylog/")
+            n.removeprefix("src/skylog/plugin/")
             for n in runtime
-            if n.startswith("src/skylog/skills/")
+            if n.startswith("src/skylog/plugin/skills/")
         ]
         assert set(z.namelist()) == {
             *runtime,
@@ -96,6 +96,64 @@ def test_unexpected_file_cannot_enter_install(tmp_path):
     assert extra.read_text() == "private"
 
 
+def test_claude_code_marketplace(tmp_path):
+    market = tmp_path / "local client"
+    PACKAGE(market)
+    catalog = json.loads((market / ".claude-plugin/marketplace.json").read_text())
+    assert catalog["name"] == "skylog-local"
+    (entry,) = catalog["plugins"]
+    plugin = market / entry["source"]
+    assert (
+        entry["version"] == json.loads((plugin / "plugin.json").read_text())["version"]
+    )
+    assert (plugin / "skills/skylog-research/SKILL.md").is_file()
+    assert entry["strict"] is False
+    server = entry["mcpServers"]["skylog"]
+    assert server["command"] == "uv"
+    assert server["args"] == [
+        "run",
+        "--locked",
+        "--no-dev",
+        "--directory",
+        "${CLAUDE_PLUGIN_ROOT}",
+        "skylog-mcp",
+    ]
+    assert server["env"]["UV_PROJECT_ENVIRONMENT"].startswith("${CLAUDE_PLUGIN_DATA}/")
+
+
+@pytest.mark.parametrize("status", [0, 1, 2])
+def test_claude_code_install_checks_existing_registration(
+    monkeypatch, tmp_path, status
+):
+    root = release_files(tmp_path)
+    monkeypatch.setattr(
+        shutil, "which", lambda name: name if name in {"claude", "uv"} else None
+    )
+    calls = []
+
+    def run(cmd, **kwargs):
+        calls.append(cmd)
+        message = 'No MCP server named "skylog".' if status == 1 else ""
+        return subprocess.CompletedProcess(cmd, status, stdout=message, stderr="")
+
+    monkeypatch.setattr(subprocess, "run", run)
+    monkeypatch.setattr(sys, "argv", ["plugin.py", "install", "claude-code"])
+    main = runpy.run_path(str(root / "scripts/plugin.py"))["main"]
+    if status == 1:
+        main()
+        (market,) = (root / "dist").glob("skylog-local-*")
+        assert calls[1:] == [
+            ["claude", "plugin", "marketplace", "add", str(market)],
+            ["claude", "plugin", "install", "skylog@skylog-local"],
+        ]
+    else:
+        with pytest.raises(SystemExit):
+            main()
+        assert len(calls) == 1
+        assert not (root / "dist").exists()
+    assert calls[0] == ["claude", "mcp", "get", "skylog"]
+
+
 def test_install_uses_only_local_marketplace(monkeypatch, tmp_path):
     root = release_files(tmp_path)
     old = root / "dist/skylog-local"
@@ -112,7 +170,9 @@ def test_install_uses_only_local_marketplace(monkeypatch, tmp_path):
     )
     monkeypatch.setattr(sys, "argv", ["plugin.py", "install"])
     script["main"]()
-    version = json.loads((root / "plugin/plugin.json").read_text())["version"]
+    version = json.loads((root / "src/skylog/plugin/plugin.json").read_text())[
+        "version"
+    ]
     market = root / "dist" / f"skylog-local-{version}"
     assert (market / "plugins/skylog/mcp.json").is_file()
     assert (old / "old-script.py").read_text() == "keep"
@@ -127,14 +187,16 @@ def release_files(tmp_path):
     root = tmp_path / "source ZIP"
     for item in [
         "plugin/files.txt",
-        "plugin/plugin.json",
-        "plugin/README.md",
+        "src/skylog/plugin/plugin.json",
+        "src/skylog/plugin/README.md",
         "plugin/mcp.json",
+        "plugin/desktop.json",
         "plugin/marketplace.json",
         "pyproject.toml",
         "uv.lock",
         "LICENSE",
         "scripts/plugin.py",
+        "scripts/desktop.py",
         *(ROOT / "plugin/files.txt").read_text().splitlines(),
     ]:
         target = root / item
@@ -165,8 +227,15 @@ def test_source_zip_build_has_no_git_or_unlisted_files(tmp_path, monkeypatch):
         check=True,
     )
     (archive,) = (root / "dist").glob("*.zip")
+    with ZipFile(archive.with_suffix(".mcpb")) as extension:
+        assert extension.read("manifest.json")
+        assert not any(
+            "private" in name or "secret" in name for name in extension.namelist()
+        )
     with ZipFile(archive) as z:
-        assert z.read("README.md") == (root / "plugin/README.md").read_bytes()
+        assert (
+            z.read("README.md") == (root / "src/skylog/plugin/README.md").read_bytes()
+        )
         for name in ("secret.py", "private.json", ".env"):
             assert f"src/skylog/{name}" not in z.namelist()
         assert (
