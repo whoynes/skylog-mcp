@@ -1,6 +1,11 @@
 # Changes
 
-## 0.3.0 · Unreleased
+## 0.3.1
+
+- Install Skylog and the shared research skill in Claude Code or Codex from GitHub. [Desktop setup](docs/plugin.md) covers ChatGPT local sessions and the new Claude Desktop extension.
+- Build both locked plugins and an unsigned MCPB locally. Check for duplicate registrations before a source install.
+
+## 0.3.0
 
 - Connect a local Python MCP server or install the Codex plugin with the [research skill](src/skylog/plugin/skills/skylog-research/). The server exposes 13 [tools](README.md#tools). Seven more are available for explicitly approved FITS studies.
 - Resolve targets, survey WFI imaging coverage, search by visit or file time, compare cache metadata and retrieve bounded public products directly from MAST.

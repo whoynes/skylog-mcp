@@ -1,0 +1,16 @@
+{
+  "name": "skylog-mcp",
+  "owner": {"name": "Skylog contributors"},
+  "description": "Explore observations from the Nancy Grace Roman Space Telescope.",
+  "plugins": [
+    {
+      "name": "skylog",
+      "source": "./src/skylog/plugin",
+      "version": "0.3.1",
+      "description": "Search Roman exposures and compare calibrated images and catalogs.",
+      "category": "productivity",
+      "strict": false,
+      "mcpServers": "./mcp.json"
+    }
+  ]
+}

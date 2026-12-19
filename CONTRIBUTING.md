@@ -58,3 +58,9 @@ uv run --locked --no-dev skylog plugin build
 ```
 
 Review the wheel, source archive and plugin ZIP for private data and unexpected files. Update the inventory for each public runtime file. Keep the package, plugin, citation and lockfile versions consistent. Verify the [offline demo](docs/studies.md), standalone wheel and plugin packaging from an extracted source ZIP. Do not run an install against someone else's Codex profile.
+
+### Client packages
+
+Run `uv run --locked python scripts/check_standalone.py dist/*.zip dist/*.mcpb` on freshly built packages. For a native smoke test use isolated Codex and Claude profiles. Check each plugin lists one skill and one server, Claude reports a connection, and the installed command returns the 13 default tools. Confirm a source install refuses to overwrite an active marketplace installation.
+
+The Git catalogs under `.agents/plugins/` and `.claude-plugin/` both point to `src/skylog/plugin/`. Keep the plugin directory limited to public metadata, the skill and its references. For a new version, commit and verify the runtime first. Pin that full commit ID in `src/skylog/plugin/mcp.json`, align the marketplace versions, and keep the referenced commit reachable when merging. The Git route uses uvx. The source build uses `plugin/mcp.json` with the local lockfile.

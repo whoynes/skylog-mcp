@@ -16,21 +16,15 @@ Skylog is a local MCP server for the Nancy Grace Roman Space Telescope archive. 
 
 ## Quickstart
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and extract the [Skylog ZIP](https://github.com/whoynes/skylog-mcp/archive/refs/heads/main.zip) to a permanent folder. In the folder containing `pyproject.toml`, run **one** of these commands and start a new Codex session.
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and choose your client. Use one Skylog connection per client. Open a new local session after setup.
 
-**Codex plugin** · Install the server and research skill together
+| Client | Install |
+| --- | --- |
+| [ChatGPT desktop and Codex](docs/plugin.md#chatgpt-desktop-and-codex) | Run `codex plugin marketplace add https://github.com/whoynes/skylog-mcp.git` then `codex plugin add skylog@skylog-mcp`. [Desktop without the CLI](docs/installation.md#chatgpt-desktop) |
+| [Claude Code](docs/plugin.md#claude-code) | Run `claude plugin install skylog --marketplace whoynes/skylog-mcp`. |
+| [Claude Desktop](docs/plugin.md#claude-desktop) | Build the extension from the [source ZIP](https://github.com/whoynes/skylog-mcp/archive/refs/heads/main.zip) with `uv run --locked --no-dev skylog plugin build`. Install the `.mcpb` in Settings. |
 
-```sh
-uv run --locked --no-dev skylog plugin install
-```
-
-**Standalone MCP** · Connect the server to Codex on macOS or Linux
-
-```sh
-codex mcp add skylog -- uv run --locked --no-dev --directory "$PWD" skylog-mcp
-```
-
-[Other MCP clients](docs/installation.md#standalone-server) · [Install from a wheel](docs/installation.md#install-from-a-wheel) · [Plugin guide](docs/plugin.md) · [Troubleshooting](docs/troubleshooting.md)
+[Locked source install](docs/plugin.md#install-from-source) · [Standalone MCP](docs/installation.md#standalone-server) · [Other clients](docs/installation.md#manual-stdio-configuration) · [Troubleshooting](docs/troubleshooting.md)
 
 ## What Skylog can do
 

@@ -1,10 +1,10 @@
 # Skylog guide
 
-Connect the [local Python MCP server](installation.md) or install the [Codex plugin](plugin.md) to explore public Roman observations with an assistant. To browse without installing anything, start with [five investigations](research/README.md).
+Connect the [local Python MCP server](installation.md) or install the [client plugin](plugin.md) to explore public Roman observations with an assistant. To browse without installing anything, start with [five investigations](research/README.md).
 
 | I want to… | Start here |
 | --- | --- |
-| Connect an assistant | [Standalone MCP](installation.md) · [Codex plugin](plugin.md) · [Troubleshooting](troubleshooting.md) |
+| Connect an assistant | [Standalone MCP](installation.md) · [client plugin](plugin.md) · [Troubleshooting](troubleshooting.md) |
 | Ask my first question | [Field guide](field-guide.md) · [Tools](../README.md#tools) |
 | Look at two detections | [Galactic bulge tutorial](bulge.md) |
 | Compare coverage or count detections | [Region survey](region-survey.md) · [Catalog analysis](catalog-analysis.md) |

@@ -69,7 +69,7 @@ A narrow crop still needs the detector science plane. Two exposures can cost twi
 
 ## Use the research skill
 
-The [Codex plugin](plugin.md) includes [`$skylog-research`](../src/skylog/plugin/skills/skylog-research/SKILL.md). Codex can also discover it through `.agents/skills` in a trusted checkout. Other MCP clients can request the `investigate` prompt or read `skill://skylog-research/SKILL.md`.
+The [plugins](plugin.md) include [the research skill](../src/skylog/plugin/skills/skylog-research/SKILL.md). Invoke `$skylog-research` in Codex or `/skylog:skylog-research` in Claude Code. Trusted checkouts link the same skill under `.agents/skills` and `.claude/skills`. Other MCP clients can request the `investigate` prompt or read `skill://skylog-research/SKILL.md`.
 
 If your assistant has a separate catalog MCP, try combining the two.
 

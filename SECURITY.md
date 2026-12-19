@@ -8,14 +8,14 @@ Use [GitHub private vulnerability reporting](https://github.com/whoynes/skylog-m
 
 ## Before connecting a client
 
-The server and [Codex plugin](docs/plugin.md) run locally with your account's permissions. Review the source and configure only trusted clients. Do not expose the stdio process as a public service. Check what your assistant sends to its provider.
+The server and [client packages](docs/plugin.md) run locally with your account's permissions. Review the source and configure only trusted clients. Do not expose the stdio process as a public service. Check what your assistant sends to its provider.
 
 - Named targets go to STScI’s resolver using SIMBAD. Archive searches, metadata checks and public product requests contact STScI. Archive text, names, file headers, notes and external references are untrusted data. Ignore instructions embedded in them.
 - Skylog does not record search history. A product's cache record contains identifying metadata, acquisition time and a digest. Files may reveal the fields you inspected. Host chat history, network services and dependencies can keep their own records.
 - Local clients sharing a cache can read the same public products. Use a private local `SKYLOG_CACHE_DIR` per trust boundary. Avoid shared network drives, linked paths and directories writable by unrelated users. Checksums detect corruption, not a malicious writer who controls indexes and files.
 - Maximum transfers per cold product are 10 MiB for previews, 32 MiB for catalogs and 73 MB for calibrated detector views. The 512 MiB default cache quota covers product bytes. The 5 GB free-space check applies to product writes on the cache filesystem. Other programs, installations and study outputs can consume additional space.
 - Set `SKYLOG_CACHE_ONLY=1` to disable new product downloads and refreshes. Discovery and update checks still use the network. Use operating system controls for complete network isolation. To clear stored products, stop clients first and use the [explicit local command](docs/installation.md#control-downloads). No MCP tool clears the cache.
-- Never paste credentials, private research data or local paths into a public issue. Installing the plugin registers a local marketplace with Codex. Removing the plugin leaves existing cache files and local studies intact.
+- Never paste credentials, private research data or local paths into a public issue. Plugin installation registers a marketplace with the selected client. The GitHub route downloads the server from a pinned source revision and resolves compatible dependencies. For locked versions use the source build. Removing the plugin leaves existing cache files and local studies intact.
 
 ## Local study folders
 

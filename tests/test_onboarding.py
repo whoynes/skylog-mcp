@@ -22,9 +22,46 @@ def test_documented_clients_launch_the_installed_stdio_entry_point():
     assert PurePosixPath(path).is_absolute()
     scripts = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["scripts"]
     assert scripts[command] == "skylog.server:main"
-    quickstart = (ROOT / "README.md").read_text()
     launch = " ".join([server["command"], *flags, '"$PWD"', command])
-    assert f"codex mcp add skylog -- {launch}" in quickstart
+    assert f"codex mcp add skylog -- {launch}" in guide
+    assert f"claude mcp add --transport stdio --scope user skylog -- {launch}" in guide
+    assert "\n".join(server["args"]) in guide
+
+
+def test_marketplace_installations_share_the_skill_and_pinned_runtime():
+    if (ROOT / "PKG-INFO").is_file():
+        # Git marketplace catalogs are not distributed in Python source packages.
+        return
+    readme = (ROOT / "README.md").read_text()
+    marketplace = ROOT / ".agents/plugins/marketplace.json"
+    codex = json.loads(marketplace.read_text())
+    claude = json.loads((ROOT / ".claude-plugin/marketplace.json").read_text())
+    assert codex["name"] == claude["name"] == "skylog-mcp"
+    (openai_entry,) = codex["plugins"]
+    (anthropic_entry,) = claude["plugins"]
+    assert (
+        openai_entry["source"]["path"]
+        == anthropic_entry["source"]
+        == "./src/skylog/plugin"
+    )
+    plugin = ROOT / anthropic_entry["source"]
+    metadata = json.loads((plugin / "plugin.json").read_text())
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
+    assert (
+        openai_entry["name"] == anthropic_entry["name"] == metadata["name"] == "skylog"
+    )
+    assert anthropic_entry["version"] == metadata["version"] == project["version"]
+    assert anthropic_entry["mcpServers"] == "./mcp.json"
+    server = json.loads((plugin / "mcp.json").read_text())["mcpServers"]["skylog"]
+    assert (server["type"], server["command"]) == ("stdio", "uvx")
+    archive = server["args"][2]
+    assert re.fullmatch(
+        r"https://github\.com/whoynes/skylog-mcp/archive/[0-9a-f]{40}\.zip", archive
+    )
+    assert server["args"] == ["--no-config", "--from", archive, "skylog-mcp"]
+    assert (plugin / "skills/skylog-research/SKILL.md").is_file()
+    assert "claude plugin install skylog --marketplace whoynes/skylog-mcp" in readme
+    assert "codex plugin add skylog@skylog-mcp" in readme
 
 
 def test_readme_tool_list(tmp_path, monkeypatch):
