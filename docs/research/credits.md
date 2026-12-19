@@ -29,6 +29,8 @@ The [side-by-side view of M51](../assets/m51-comparison.png) is the PNG returned
 
 The view uses a shared inverse hyperbolic sine stretch. A WCS transform selects the center on each native grid. The images have no relative registration, point-spread function correction or data quality mask. MAST marked both exposures truncated while both ASDF headers reported no truncation. Skylog flags this disagreement and retains the caution. Dark specks in both views also warrant a detector check. The infrared and visible bands sample different light, so the contrast differences cannot establish a change over time. The checksums identify compressed science blocks, not complete archive products.
 
+For the README catalog count, we ran `query_data` on the F062 file set above with a 0.25 arcminute radius around the same center. With no flag or brightness cuts, 422 of 34,293 detections fell inside the circle. These are catalog entries, which can include artifacts or blends. The catalog SHA-256 was `e9eb3f6bcb370d50da2d358d1101416a4d9f2414c2cbaea26fbc023944b635cd`.
+
 ## Color and scale
 
 [ACT](../assets/act.jpg) and [North](../assets/north.jpg) show 45.045″ squares, north up and east left. Each uses Roman WFI Level 3 stacks registered to a common grid of 819 × 819 samples at 0.055″ per sample. The gallery previews are resized to 800 × 800 pixels. The processing removes a sky estimate, smooths color differences and compresses the brightness range with an inverse hyperbolic sine stretch.
