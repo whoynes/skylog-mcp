@@ -16,7 +16,7 @@ PACKAGE = runpy.run_path(str(ROOT / "scripts/plugin.py"))["package"]
 
 def test_portable_package(tmp_path):
     market = tmp_path / "market"
-    archive = PACKAGE(market)
+    archive, _ = PACKAGE(market)
     entry = json.loads((market / ".agents/plugins/marketplace.json").read_text())[
         "plugins"
     ][0]
@@ -64,22 +64,26 @@ def test_portable_package(tmp_path):
             "src/skylog/upstream/jeff/LICENSE.txt",
         ):
             assert z.read(name)
+        runtime = (ROOT / "plugin/files.txt").read_text().splitlines()
         assert not any(
-            name.startswith(
-                (
-                    ".skylog/",
-                    ".env",
-                    ".git/",
-                    "research/",
-                    "tests/",
-                    ".venv/",
-                    "scripts/",
-                    "src/skylog/scene/",
-                    "src/skylog/training/",
-                )
-            )
-            for name in z.namelist()
+            name.startswith(("src/skylog/scene/", "src/skylog/training/"))
+            for name in runtime
         )
+        skills = [
+            n.removeprefix("src/skylog/")
+            for n in runtime
+            if n.startswith("src/skylog/skills/")
+        ]
+        assert set(z.namelist()) == {
+            *runtime,
+            *skills,
+            "LICENSE",
+            "README.md",
+            "mcp.json",
+            "plugin.json",
+            "pyproject.toml",
+            "uv.lock",
+        }
 
 
 def test_unexpected_file_cannot_enter_install(tmp_path):
@@ -108,7 +112,8 @@ def test_install_uses_only_local_marketplace(monkeypatch, tmp_path):
     )
     monkeypatch.setattr(sys, "argv", ["plugin.py", "install"])
     script["main"]()
-    market = root / "dist/skylog-local-v3"
+    version = json.loads((root / "plugin/plugin.json").read_text())["version"]
+    market = root / "dist" / f"skylog-local-{version}"
     assert (market / "plugins/skylog/mcp.json").is_file()
     assert (old / "old-script.py").read_text() == "keep"
     assert calls == [
@@ -172,7 +177,8 @@ def test_source_zip_build_has_no_git_or_unlisted_files(tmp_path, monkeypatch):
 def test_extracted_server_loads_only_packaged_sources(tmp_path):
     market = tmp_path / "local market"
     plugin = tmp_path / "extracted plugin"
-    with ZipFile(PACKAGE(market)) as archive:
+    path, _ = PACKAGE(market)
+    with ZipFile(path) as archive:
         archive.extractall(plugin)
     subprocess.run(
         [
@@ -190,6 +196,7 @@ assert Path(server.__file__).is_relative_to(Path.cwd())
 tools = {t.name for t in asyncio.run(server.build().list_tools())}
 assert {"search_archive", "roman_cutout", "cache_status", "resolve_target"} <= tools
 assert len(tools) == 13
+assert not {"skylog.local_imaging", "skylog.roman", "skylog.science", "duckdb"} & sys.modules.keys()
 os.environ["SKYLOG_STUDIES_DIR"] = str(Path("studies").resolve())
 enabled = {t.name for t in asyncio.run(server.build().list_tools())}
 assert tools < enabled and len(enabled - tools) == 7

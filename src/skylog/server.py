@@ -10,9 +10,9 @@ import requests
 from mcp.server.fastmcp import FastMCP
 from pydantic import Field, StrictBool, StrictFloat, StrictInt
 
-from . import discovery, local_imaging, local_products, research, studies
+from . import discovery, local_products, research, studies
 from .catalog import CatalogInputError
-from .cutout import SIDE, CropError
+from .cutout import SIDE, CropError, ImageInputError, MissingWCS
 from .local_cache import Cache, LocalCacheError
 from .selection import CatalogSelection
 
@@ -48,11 +48,11 @@ class _LocalMCP(FastMCP):
         return tools
 
     async def call_tool(self, name, arguments):
-        tools = await self.list_tools()
-        tool = next((entry for entry in tools if entry.name == name), None)
+        # Use FastMCP's registered schema without rebuilding every tool description.
+        tool = self._tool_manager.get_tool(name)
         if tool is None:
             raise ValueError("Unknown tool. Check the connected Skylog tool list.")
-        if arguments.keys() - tool.inputSchema.get("properties", {}).keys():
+        if arguments.keys() - tool.parameters.get("properties", {}).keys():
             raise ValueError(f"Unexpected argument for {name}. Check the tool schema.")
         return await super().call_tool(name, arguments)
 
@@ -67,14 +67,14 @@ def _guard(action):
         except (
             CatalogInputError,
             CropError,
-            local_imaging.ImageInputError,
+            ImageInputError,
             discovery.DiscoveryError,
             LocalCacheError,
             local_products.ProductError,
             studies.StudyError,
         ) as error:
             raise ValueError(str(error)) from None
-        except local_imaging.MissingWCS:
+        except MissingWCS:
             raise ValueError(
                 "No usable sky transform. Use detector pixels or query_data labels."
             ) from None
@@ -226,6 +226,8 @@ def build():
         return local_products.match(cache, first, second, radius_arcsec, limit, refresh)
 
     def view(file_set, width, ra, dec, x, y, labels, markers, analyze, refresh):
+        from . import local_imaging
+
         _validate_center(width, ra, dec, x, y, labels)
         positions = [(x, y)] if x is not None else None
         if labels:
@@ -318,6 +320,8 @@ def build():
         """Show two distinct detector exposures at one ICRS position with a common stretch.
         Up to 73 MB each cold. Native grids, no PSF matching, subtraction or variability claim.
         """
+        from . import local_imaging
+
         _validate_center(width, ra, dec, None, None, required=True)
         discovery.validate_file_set(first)
         discovery.validate_file_set(second)

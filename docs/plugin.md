@@ -32,7 +32,7 @@ Save findings and the exact inputs for important measurements in your project. T
 
 ## Updating
 
-To switch installations, remove the plugin and its marketplace registration, then [install](#install) from the new trusted source folder and reopen Codex. These removal commands leave cached products and study files in place.
+To switch versions, remove the plugin and its marketplace registration, then [install](#install) from the new trusted source folder and reopen Codex. These commands leave cached products, studies and older build folders in place.
 
 ```sh
 codex plugin remove skylog@skylog-local
@@ -45,7 +45,7 @@ codex plugin marketplace remove skylog-local
 uv run --locked --no-dev skylog plugin build
 ```
 
-This writes a versioned ZIP under `dist/` and a local marketplace under `dist/skylog-local-v3/`. Building leaves your Codex profile untouched. The ZIP contains the manifests, packaged skill, Python source, lockfile and licenses. Use the source folder for installation.
+This writes a ZIP and a local marketplace under `dist/`, both named for the package version. For 0.3.0 the marketplace path is `dist/skylog-local-0.3.0/`. Building leaves your Codex profile untouched. The ZIP contains the manifests, packaged skill, Python source, lockfile and licenses. Use the source folder for installation.
 
 Maintainers should review [the plugin source list](../plugin/files.txt) when adding modules or skill references. The builder reads the same explicit inputs from a checkout and an extracted archive. Keep the plugin and project versions aligned.
 

@@ -12,7 +12,7 @@ Ask the assistant to call `search_archive` with
 {"program":1054,"detector":"WFI01","optical_element":"F146","limit":2}
 ```
 
-Look for `r0105401002001001001_0002_wfi01_f146`. Search order may change. Follow `next_offset` if necessary. Save the exact `fileSetName`, query and `checked_at` time. Check guide mode and truncation before interpreting the image. [The original study](research/galactic-bulge.md) explains why those flags matter.
+Look for `r0105401002001001001_0002_wfi01_f146`. Search order may change. Follow `next_offset` if necessary. Save the exact `fileSetName`, query and `checked_at` time. Check guide mode and truncation before interpreting the image. [Compare the two exposures](research/galactic-bulge.md) to see how the selection changes the count.
 
 ## 2. Check the catalog
 

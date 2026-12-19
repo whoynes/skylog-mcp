@@ -12,7 +12,7 @@ See the [public commissioning release](https://archive.stsci.edu/blog/2026/12-De
 
 | Study | Program | Where to look |
 | --- | --- | --- |
-| [Galactic bulge](galactic-bulge.md) | 1054 | WFI01, F146, visit 0105401002001001001, exposure 0002. [File name, checksum and display method](../bulge.md#figure-provenance) |
+| [Galactic bulge](galactic-bulge.md) | 1054 | WFI01, F146, visit 0105401002001001001. Catalogs from exposures 0001 and 0002. [Image and display method for exposure 0002](../bulge.md#figure-provenance) |
 | [ACT-CL J0330−5227](act-cl0330.md) | 1061 | ICRS 52.737264°, −52.4702655°. Skycells 054m53x60y62, 60y63, 61y62 and 61y63 with the same prefix. |
 | [North](north-field.md) | 1061 | ICRS 52.486665°, −52.364095°. Skycell 054m53x63y64. |
 | [Abell 3128 field](abell-3128.md) | 1061 | Map origin ICRS 52.479167°, −52.580556°. [STScI observation history](https://roman-docs.stsci.edu/roman-news-hub/roman-commissioning-datasets/image-mosaics-datasets) |

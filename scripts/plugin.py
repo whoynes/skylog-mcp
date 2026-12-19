@@ -10,7 +10,6 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
-MARKET = ROOT / "dist" / "skylog-local-v3"
 
 
 def source(root, name):
@@ -40,12 +39,10 @@ def inventory(root):
     return files
 
 
-def package(destination, *, root=ROOT):
+def package(destination=None, *, root=ROOT):
     root = root.resolve()
     files = inventory(root)
     metadata = source(root, "plugin/marketplace.json")
-    plugin = destination / "plugins/skylog"
-    manifest = destination / ".agents/plugins/marketplace.json"
     version = json.loads(files["plugin.json"].read_bytes())["version"]
     project = tomllib.loads(files["pyproject.toml"].read_text(encoding="utf-8"))
     if (
@@ -55,6 +52,10 @@ def package(destination, *, root=ROOT):
         raise ValueError(
             "Use matching release versions in plugin.json and pyproject.toml."
         )
+    if destination is None:
+        destination = root / "dist" / f"skylog-local-{version}"
+    plugin = destination / "plugins/skylog"
+    manifest = destination / ".agents/plugins/marketplace.json"
     archive = destination.parent / f"skylog-{version}.zip"
 
     # Codex installs the entire directory. Reject stale files or links rather
@@ -94,7 +95,7 @@ def package(destination, *, root=ROOT):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
             z.writestr(name, data)
-    return archive
+    return archive, destination
 
 
 def preflight():
@@ -135,13 +136,14 @@ def main():
     try:
         if opts.action == "install":
             preflight()
-        print(package(MARKET), flush=True)
+        archive, market = package()
+        print(archive, flush=True)
     except (ValueError, OSError) as exc:
         parser.error(str(exc))
     if opts.action == "install":
         try:
             subprocess.run(
-                ["codex", "plugin", "marketplace", "add", str(MARKET)], check=True
+                ["codex", "plugin", "marketplace", "add", str(market)], check=True
             )
             subprocess.run(
                 ["codex", "plugin", "add", "skylog@skylog-local"], check=True

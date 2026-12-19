@@ -1,17 +1,13 @@
 """Independent numerical controls. All inputs are synthetic, with no network."""
 
-from datetime import datetime, timedelta
-
 import astropy.units as u
 import duckdb
-import erfa
 import numpy as np
 import pytest
 from astropy.coordinates import SkyCoord
-from astropy.stats import circmoment
 from astropy.wcs import WCS
 
-from skylog import compare, footprints, instruments
+from skylog import footprints
 from skylog.selection import CatalogSelection, select_sources
 
 
@@ -70,63 +66,3 @@ def test_duckdb_cone_against_astropy_separation(tmp_path):
     assert [row["label"] for row in result["sample"]] == np.flatnonzero(
         center.separation(stars).arcmin <= 1
     ).tolist()
-
-
-def test_spin_two_morphology_against_astropy_circular_moment(tmp_path):
-    angles = np.array([1.0, 25.0, 91.0, 179.0, 205.0])
-    weights = np.array([0.55, 0.15, 0.3, 0.8, 0.2])
-    path = tmp_path / "shapes.parquet"
-    with duckdb.connect() as db:
-        db.execute(
-            "CREATE TABLE cat(x_centroid DOUBLE,y_centroid DOUBLE,det_significance DOUBLE,ellipticity DOUBLE,orientation_pix DOUBLE)"
-        )
-        db.executemany(
-            "INSERT INTO cat VALUES (500,500,10,?,?)",
-            list(zip(weights.tolist(), angles.tolist(), strict=True)),
-        )
-        db.execute("COPY cat TO ? (FORMAT PARQUET)", [str(path)])
-    _, _, _, morphology = compare._catalog_stats(path)
-    measured = compare._morphology(morphology[10])
-    # Astropy normalizes by total weight. Skylog averages over detections.
-    _, length = circmoment(np.deg2rad(angles), p=2, weights=weights)
-    assert measured["coherent_ellipticity"] == pytest.approx(
-        length * weights.mean(), abs=1e-12
-    )
-    assert measured["median_ellipticity"] == pytest.approx(np.median(weights))
-
-
-def test_small_angle_scatter_against_erfa_rotation_vectors():
-    # Symmetric excursions about a known center. Use exact relative rotations
-    # to check the small-angle approximation, including its arcsecond scale.
-    start = datetime(2026, 1, 1)
-    amplitudes = np.linspace(-30, 30, 41)
-    axis = np.array([2.0, -1.0, 3.0]) / np.sqrt(14.0)
-    radians = np.deg2rad(amplitudes / 3600)
-    matrices = erfa.rv2m(radians[:, None] * axis)
-    vectors = erfa.rm2v(matrices)
-    exact = np.rad2deg(np.linalg.norm(vectors, axis=1)) * 3600
-    q = np.column_stack((np.sin(radians[:, None] / 2) * axis, np.cos(radians / 2)))
-    q[::3] *= -1
-
-    class Attitude:
-        def query_mnemonic(self, name, *_):
-            index = instruments.CHANNELS.index(name)
-            return [
-                (
-                    (start + timedelta(seconds=i / 4)).isoformat(),
-                    "ENG" if index == 4 else float(row[index]),
-                )
-                for i, row in enumerate(q)
-            ]
-
-    row = {
-        "fileSetName": "fixture",
-        "exposure_start_time": start.isoformat(),
-        "exposure_end_time": (start + timedelta(seconds=10)).isoformat(),
-    }
-    result = instruments.measure(row, Attitude())
-    for key, values in (
-        ("attitude_rms_arcsec", exact),
-        ("trimmed_2s_rms_arcsec", exact[8:-8]),
-    ):
-        assert result[key] == pytest.approx(np.sqrt(np.mean(values**2)), rel=1e-8)

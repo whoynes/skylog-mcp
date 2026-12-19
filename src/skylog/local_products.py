@@ -6,13 +6,17 @@ import json
 import math
 from pathlib import Path
 
-import duckdb
 import requests
 from mcp.server.fastmcp import Image
 from PIL import Image as Raster
 
-from . import discovery, roman
-from .catalog import CatalogInputError, match_verified, require_distinct_bands
+from . import discovery
+from .catalog import (
+    CatalogInputError,
+    catalog_connection,
+    match_verified,
+    require_distinct_bands,
+)
 from .local_cache import Cache, Entry, LocalCacheError
 from .selection import CatalogSelection, select_sources
 
@@ -24,6 +28,8 @@ class ProductError(ValueError):
 
 
 def _download(source: dict, destination: Path, limit: int):
+    from .roman import ENDPOINT
+
     expected = source["size"]
     if type(expected) is not int or not 0 < expected <= limit:
         raise ProductError(
@@ -31,7 +37,7 @@ def _download(source: dict, destination: Path, limit: int):
         )
     with (
         requests.get(
-            roman.ENDPOINT,
+            ENDPOINT,
             params={"product_name": source["uri"]},
             headers={"Accept-Encoding": "identity"},
             stream=True,
@@ -144,11 +150,12 @@ def match(cache, first, second, radius_arcsec, limit, refresh=False):
 
 def centroids(cache, file_set, labels, refresh=False):
     """Resolve one or two labels only in the catalog of this exposure."""
+    import duckdb
+
     if len(set(labels)) != len(labels):
         raise ProductError("Choose distinct source labels.")
     entry, _ = _product(cache, file_set, "catalog", refresh)
-    config = {"threads": "1", "memory_limit": "256MB", "max_temp_directory_size": "0B"}
-    with duckdb.connect(":memory:", config=config) as db:
+    with catalog_connection() as db:
         try:
             rows = db.execute(
                 """SELECT label, x_centroid::DOUBLE, y_centroid::DOUBLE, image_flags

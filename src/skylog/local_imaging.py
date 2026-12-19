@@ -12,6 +12,7 @@ from PIL import Image as Raster
 from PIL import ImageDraw
 
 from . import cutout, discovery
+from .cutout import ImageInputError, MissingWCS
 from .science.measurements import LIMIT, THRESHOLD, measure
 from .science.ridges import MAX_GROUPS, criteria, group_ridges
 
@@ -25,14 +26,6 @@ _WCS_ERRORS = (
     NotImplementedError,
     NoConvergence,
 )
-
-
-class ImageInputError(ValueError):
-    """User guidance for a known selection problem, safe to display over MCP."""
-
-
-class MissingWCS(ValueError):
-    """Product cannot supply a reliable sky-to-detector transform."""
 
 
 def _load(cache, file_set, refresh):

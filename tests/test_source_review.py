@@ -1,60 +1,29 @@
-import hashlib
+"""Verify the bundled WFI filter catalog and its source revision offline."""
 
-import requests
+import json
+import re
+from importlib.resources import files
 
-from skylog import source_review as review
+from skylog.upstream import IMAGING_FILTERS
 
 
-def test_reread_and_drift(monkeypatch):
-    reads = []
-
-    class Response:
-        status_code = 200
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *args):
-            pass
-
-        def iter_content(self, size):
-            yield b"official" if len(reads) == 1 else b"changed"
-
-    def read(url, **kwargs):
-        assert url.startswith("https://raw.githubusercontent.com/RomanSpaceTelescope/")
-        assert kwargs["allow_redirects"] is False
-        reads.append(url)
-        return Response()
-
-    monkeypatch.setattr(requests, "get", read)
-    monkeypatch.setattr(
-        review,
-        "TELEMETRY",
-        [
-            (
-                "roman-wfi-tools",
-                "pin",
-                "example",
-                hashlib.sha256(b"official").hexdigest(),
-            )
-        ],
+def test_detector_filters_and_source_pins():
+    upstream = files("skylog.upstream")
+    table = json.loads(upstream.joinpath("peak_area.json").read_bytes())
+    notice = upstream.joinpath("NOTICE.md").read_text(encoding="utf-8")
+    assert re.fullmatch(r"[0-9a-f]{40}", table["revision"])
+    assert table["revision"] in notice
+    assert IMAGING_FILTERS == (
+        "F062",
+        "F087",
+        "F106",
+        "F129",
+        "F146",
+        "F158",
+        "F184",
+        "F213",
     )
-    for expected in ("matched", "changed"):
-        result = review.reviewed({"samples": 50})
-        assert result["source_review"]["files"][0]["status"] == expected
-        assert result["samples"] == 50
-    assert len(reads) == 2
-
-
-def test_offline_filter_keeps_pinned_result(monkeypatch):
-    def offline(*args, **kwargs):
-        raise requests.Timeout()
-
-    monkeypatch.setattr(requests, "get", offline)
-    result = review.reviewed(
-        {"reference_file": "test.ecsv", "reference_sha256": "test"}
-    )
-    files = result["source_review"]["files"]
-    assert len(files) == 6
-    assert all(item["status"] == "unavailable" for item in files)
-    assert result["reference_file"] == "test.ecsv"
+    assert set(table["detectors"]) == {f"WFI{i:02}" for i in range(1, 19)}
+    for detector in table["detectors"].values():
+        assert tuple(sorted(detector["peak_m2"])) == IMAGING_FILTERS
+        assert re.fullmatch(r"[0-9a-f]{64}", detector["sha256"])

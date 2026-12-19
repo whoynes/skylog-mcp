@@ -5,9 +5,7 @@ from collections import defaultdict
 from itertools import product
 from pathlib import Path
 
-import duckdb
-
-from .catalog import CatalogInputError
+from .catalog import CatalogInputError, catalog_connection
 
 _MAX_ROWS = 100_000
 _MAX_COMPARISONS = 1_000_000
@@ -111,13 +109,7 @@ def match_sources(first: Path, second: Path, radius_arcsec: float, limit: int) -
         raise ValueError("radius_arcsec must be positive and at most 60")
     if isinstance(limit, bool) or not isinstance(limit, int) or not 0 <= limit <= 100:
         raise ValueError("limit must be between 0 and 100")
-    with duckdb.connect(
-        config={
-            "threads": "1",
-            "memory_limit": "256MB",
-            "max_temp_directory_size": "0B",
-        }
-    ) as db:
+    with catalog_connection() as db:
         n_first, first_rows, first_vectors = _load(db, first)
         n_second, second_rows, second_vectors = _load(db, second)
 

@@ -6,11 +6,9 @@ from datetime import UTC, datetime
 
 import requests
 
-from . import roman
 from .footprints import _contains, _vectors, summarize_footprints
-from .instruments import AREA
+from .upstream import IMAGING_FILTERS
 
-_BANDS = sorted({name for d in AREA["detectors"].values() for name in d["peak_m2"]})
 _SUFFIX = {"image": "cal.asdf", "catalog": "cat.parquet", "preview": "preview.png"}
 _RESOLVER = "https://mastresolver.stsci.edu/Santa-war/query"
 _MAX_RESOLUTION = 32768
@@ -111,6 +109,8 @@ def validate_file_set(file_set: str) -> str:
 
 
 def _query(params, *, client=None):
+    from . import roman
+
     try:
         rows = roman.search(params, client=client)
         if len(rows) > params["limit"]:
@@ -134,6 +134,8 @@ def observation(file_set: str) -> dict:
 
 def public_product(file_set: str, kind: str) -> dict:
     """Resolve one fixed, public WFI product without returning archive URLs."""
+    from . import roman
+
     validate_file_set(file_set)
     if kind not in _SUFFIX:
         raise DiscoveryError("Choose image, preview or catalog.")
@@ -186,6 +188,8 @@ def _center(row, position):
 
 
 def _criteria(**kwargs):
+    from . import roman
+
     try:
         return roman.criteria(**kwargs)
     except (TypeError, ValueError, AttributeError):
@@ -200,7 +204,8 @@ def _page(*, target, ra, dec, radius_arcmin, order_by, limit, offset=0, **scope)
         raise DiscoveryError("Choose a page size from 1 to 20.")
     band = scope.get("optical_element")
     if band is not None and (
-        not isinstance(band, str) or band.upper() not in (*_BANDS, "GRISM", "PRISM")
+        not isinstance(band, str)
+        or band.upper() not in (*IMAGING_FILTERS, "GRISM", "PRISM")
     ):
         raise DiscoveryError("Choose a WFI imaging filter, GRISM or PRISM.")
     position = None
@@ -218,7 +223,7 @@ def _page(*, target, ra, dec, radius_arcmin, order_by, limit, offset=0, **scope)
         **scope,
     )
     if "optical_element" not in params:
-        params["optical_element"] = _BANDS.copy()
+        params["optical_element"] = list(IMAGING_FILTERS)
     if order_by:
         params.update(sort_by=[order_by, "fileSetName"], sort_desc=[True, False])
     rows = _query(params)
@@ -317,12 +322,16 @@ def survey_region(
     dataset_category="detector",
 ) -> dict:
     """Survey imaging footprints, reporting failed bands separately from empty ones."""
+    from . import roman
+
     if filters is None:
-        filters = _BANDS
+        filters = IMAGING_FILTERS
     if (
         not isinstance(filters, (list, tuple))
-        or not 1 <= len(filters) <= len(_BANDS)
-        or any(not isinstance(f, str) or f.upper() not in _BANDS for f in filters)
+        or not 1 <= len(filters) <= len(IMAGING_FILTERS)
+        or any(
+            not isinstance(f, str) or f.upper() not in IMAGING_FILTERS for f in filters
+        )
     ):
         raise DiscoveryError("Supply 1–8 WFI imaging filters.")
     position = resolve_target(target, ra=ra, dec=dec)

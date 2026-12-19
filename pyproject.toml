@@ -41,10 +41,10 @@ exclude = ["/src/skylog/scene", "/src/skylog/training"]
 
 [tool.hatch.build.targets.sdist]
 include = [
-    "/src/skylog", "/scripts/*.py", "/plugin", "/docs", "/tests", "/examples/roman-1054.json",
+    "/src/skylog", "/scripts/*.py", "/plugin", "/docs", "/tests/*.py",
     "/LICENSE", "/README.md", "/SECURITY.md", "/CONTRIBUTING.md",
     "/CITATION.cff", "/CHANGELOG.md", "/uv.lock",
-    "/pyproject.toml", "/research/h001",
+    "/pyproject.toml",
 ]
 exclude = [
     "/src/skylog/scene", "/src/skylog/training", "/src/skylog/skills",
