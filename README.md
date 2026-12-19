@@ -1,139 +1,107 @@
 # Skylog MCP
 
-At 11, [Nancy Grace Roman](https://science.nasa.gov/mission/roman-space-telescope/who-is-nancy-grace-roman/) started an astronomy club with her classmates in Reno, Nevada. They learned the constellations together from a book. She went on to become NASA’s first Chief of Astronomy and helped make the Hubble Space Telescope possible.
+**Explore the Nancy Grace Roman Space Telescope archive with your AI assistant.** Find exposures that cover your target, compare calibrated images at the same sky position and check the flags behind each view.
 
-**Skylog is a space club for the telescope that bears her name.** Ask an AI assistant to search the public Roman archive, zoom in on a pair of stars, or compare two exposures. Each search goes into a shared ledger so the next person can pick up where you left off.
+> [!IMPORTANT]
+> Skylog is an independent, experimental project. NASA and STScI do not maintain or endorse it. Coverage depends on what MAST has released. Commissioning images may contain artifacts, missing pixels and calibration errors. A curved feature can be a spiral arm. Skylog cannot confirm gravitational lensing or measure halo mass. [Scientific limits](docs/limitations.md)
 
-**Using Codex?** [Install the local desktop plugin](docs/plugin.md) for the research skill and the MCP tools without editing client configuration. Already connected to Skylog? Keep your existing setup to use the same ledger.
+[Explore the gallery](docs/research/README.md) · [Install](#quickstart) · [Try a question](#run-a-live-search) · [Documentation](docs/README.md)
 
-[![Tests](https://github.com/whoynes/skylog-mcp/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/whoynes/skylog-mcp/actions/workflows/test.yml)
-[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776ab)](pyproject.toml)
-[![MCP stdio](https://img.shields.io/badge/MCP-stdio-087e75)](#connect-your-assistant)
+## It started with an astronomy club
 
-[Quickstart](#quickstart) · [Tools](#tools) · [First search](#run-a-live-search) · [Operations](docs/operations.md) · [Contributing](CONTRIBUTING.md)
+When [Nancy Grace Roman](https://science.nasa.gov/mission/roman-space-telescope/who-is-nancy-grace-roman/) was eleven, she organized a club with her classmates in Reno, Nevada. They used a book to learn the constellations together. She went on to become NASA’s first Chief of Astronomy and helped make the Hubble Space Telescope possible.
 
-![Roman WFI Galactic bulge field with a 35 by 35 pixel inset around catalog labels 1771 and 2176](docs/assets/bulge.png)
+Imagine what that club could have done with a space telescope’s archive. Here’s a question to start with. **Can you find the thin blue arc below the bright galaxies?**
 
-*Roman program 1054, retrieved from [MAST](https://mast.stsci.edu/). The inset enlarges two detections. Their physical relationship is unknown. [Image provenance](docs/bulge.md)*
+[![A slender blue arc curls around two golden galaxies in the Roman view of ACT-CL J0330−5227.](docs/assets/act.jpg)](docs/research/act-cl0330.md)
 
-<!-- Demo video goes here. Keep the still and the text walkthrough accessible. -->
+*ACT-CL J0330−5227, a patch of sky about 45 arcseconds across. A massive cluster bends light from more distant galaxies. [Follow two bright knots through three views of one galaxy](docs/research/act-cl0330.md). Gallery composite prepared with additional image processing from NASA Roman WFI program 1061 via MAST/STScI. [Image credits](docs/research/credits.md)*
+
+## What can I explore?
+
+| Start with a question | Try it |
+| --- | --- |
+| Has Roman looked at this part of the sky? | [Compare filters and coverage before downloading](docs/region-survey.md) |
+| Why did the number of catalog detections change between observations? | [Investigate a Galactic bulge field](docs/research/galactic-bulge.md) |
+| Are these two bright spots separate detections? | [Inspect a cutout from the telescope](docs/bulge.md) |
+| Could that faint streak be an arc? | [Compare an observation with marked candidates](docs/research/north-field.md) |
+| Can someone else repeat my count? | [Repeat a count using the file set, checksum and cuts](docs/catalog-analysis.md) |
+
+### Where Skylog fits
+
+Skylog is a local MCP server for Roman WFI images and catalogs from [MAST](https://mast.stsci.edu/). The bundled [research skill](src/skylog/skills/skylog-research/) guides your assistant through exposure selection, image checks and alternative explanations. You can connect [NASA IMPACT’s Astroquery MCP](https://github.com/NASA-IMPACT/astroquery-mcp) alongside it for other catalogs and literature, then keep the findings in your own notebook.
 
 ## Quickstart
 
-Skylog runs locally over [Model Context Protocol](https://modelcontextprotocol.io/) stdio. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and [Docker with Compose v2](https://docs.docker.com/compose/install/). Then run
+With [uv](https://docs.astral.sh/uv/getting-started/installation/) installed, extract a trusted Skylog source archive and open a terminal in the folder containing `pyproject.toml`. **Pick one connection.** No Docker, database, archive account or separate model key is required.
+
+**Codex MCP** · Run once in a macOS or Linux shell, then start a new session.
 
 ```sh
-git clone https://github.com/whoynes/skylog-mcp.git
-cd skylog-mcp
-uv run --locked python scripts/local.py setup
-uv run --locked python scripts/check_local.py
+codex mcp add skylog -- uv run --locked --no-dev --directory "$PWD" skylog-mcp
 ```
 
-Expect **Connected to Skylog. Ledger readable.** followed by the installed tool count and names. Setup starts PostgreSQL 17 on a random loopback port, generates a local password, applies migrations and prints client configuration. Your existing database stays separate. No model API key or AWS account is required by Skylog.
+**Codex plugin** · To install the server and research skill together instead, run `uv run --locked --no-dev skylog plugin install`. [Plugin guide](docs/plugin.md)
 
-Already have PostgreSQL? [Use your own database](docs/operations.md). Review [security and data access](SECURITY.md) before connecting an agent.
+**Other clients** · Copy the [MCP configuration](docs/installation.md#standalone-server) for your client. If you already have a release wheel, use [the wheel instructions](docs/installation.md#install-from-a-wheel). Keep your chosen source folder or wheel in place.
 
-## How it works
-
-```mermaid
-flowchart LR
-    A["Your AI assistant"] <-->|stdio| S["Skylog MCP"]
-    S <-->|Search and cutouts| M["Roman archive · MAST"]
-    S <-->|Searches, notes and jobs| L[("PostgreSQL")]
-    L -->|Queued job| W["Download worker"]
-    M -->|Catalog| W
-    W -->|Save once| C[("Local cache")]
-    C -->|Read with DuckDB| S
-```
-
-Your assistant searches MAST through Skylog. PostgreSQL keeps a shared record of searches, notes and download requests across restarts. When you run the worker, it saves a catalog locally so agents can reuse it. Image cutouts take a shorter route. Skylog reads pixels directly from MAST and keeps the latest science plane in memory.
-
-## Connect your assistant
-
-1. Copy the generated TOML into your Codex configuration, or merge the JSON entry into a client that supports local `mcpServers`. The command uses absolute paths. Reprint it with `uv run --locked python scripts/local.py config`.
-2. Restart the client. If it offers timeouts, allow 180 seconds for a cold image request.
+**Just browsing?** Read [five investigations](docs/research/README.md) or give your agent the [skill folder](src/skylog/skills/skylog-research/). The skill gives guidance. Live data access requires an archive tool. Standalone MCP clients can also use the `investigate` prompt or read `skill://skylog-research/SKILL.md`.
 
 ### Run a live search
 
-Paste this into your connected assistant.
+> Use Skylog to find the Whirlpool Galaxy (M51). Check whether Roman program 1089 covers its center in F062 and F213 within one arcminute. Give me the file set names and exposure flags. Use metadata only.
 
-> Use Skylog to search Roman program 1054, detector WFI01, filter F146. Return two observations. Compare guide mode, truncation and exposure time. Give me the search ID and file set names. Leave the transfer queue unchanged.
+If both filters cover the center, try a follow-up.
 
-Or run the same MCP search from the terminal.
+> Show me both views at the same sky position, 257 pixels wide. Which structures are easier to see in each? Tell me what the flags and different filters prevent us from concluding.
 
-```sh
-uv run --locked python scripts/check_local.py --search
-```
+![Two Roman views of the center of M51. Dark lanes surround the bright core on the left. The center appears smoother on the right.](docs/assets/m51-comparison.png)
 
-Skylog calls `search_archive` against MAST and records the search in your local ledger. You’ll get a search ID and up to two file sets. A `MaxResultsWarning` means more observations may match the query. No images or catalogs are downloaded.
+*Skylog output from Roman WFI, program 1089 via MAST/STScI. F062 is on the left and F213 on the right. Both panels use the same display stretch. MAST flags both exposures as truncated. The image headers disagree, so Skylog reports both. The filters differ and these views cannot establish variability. [Inputs and checksums](docs/research/credits.md#whirlpool-galaxy) · [More prompts](docs/field-guide.md)*
 
-[Inspect a pair of sources](docs/bulge.md) when you’re ready to look at pixels.
+### What gets saved?
 
-### Research skill
+A search reads current archive metadata. Skylog keeps no search history. Ask your assistant to save important inputs, checksums and findings in your own notes. Trusted agents on one computer can reuse verified products from a shared 512 MiB cache. Each uncached preview can transfer up to 10 MiB, each catalog 32 MiB and each calibrated image 73 MB. A two-panel view can fetch two images. Skylog checks a 5 GB free-space reserve before writing products.
 
-In a trusted checkout, Codex can discover [`$skylog-research`](src/skylog/skills/skylog-research/SKILL.md) through `.agents/skills`. Other MCP clients can request the `investigate` prompt or read `skill://skylog-research/SKILL.md`. The original `skylog://skills/skylog-research` resource remains available. These are ordinary resources. This release does not advertise `skills/list` or `skills/get` from the [MCP Skills extension](https://modelcontextprotocol.io/extensions/skills/overview).
-
-### Control downloads
-
-Archive searches retrieve metadata. Agents can queue catalogs. Inspect `list_requests` first, then run this command once per job you want to process. It takes the **oldest queued job**.
-
-```sh
-uv run --locked python scripts/local.py cli work-once
-```
-
-`cache_status` counts staged and reserved catalog bytes in the ledger. It excludes direct downloads, image reads, research outputs, PostgreSQL and development files. The server and worker should use the same quota. The default catalog limit is 32 MiB per product and 256 MiB total. **Image calls fetch pixels directly** and may transfer up to 73 MB per cold read, outside the catalog quota. A server process reuses its most recent science plane.
-
-Stop the local database with `uv run --locked python scripts/local.py stop`. Run setup again to resume. Keep the ignored `.skylog/quickstart` directory and Docker volume together. [Storage, backups and the optional Rust worker](docs/operations.md#storage-and-recovery)
+[Storage and privacy](SECURITY.md) · [Control downloads](docs/installation.md#control-downloads) · [Troubleshooting](docs/troubleshooting.md)
 
 ## Tools
 
 | Tool | What your assistant can do |
 | --- | --- |
-| `search_archive` | Find exposures, including GRISM, or stacked skycells by program or sky position. Filter detector visits by date. |
-| `survey_region` | [Compare sky coverage](docs/region-survey.md) across imaging filters and estimate skycell catalog bytes without queuing transfers. |
-| `read_ledger` | Read recent searches and filter notes by a literal keyword such as a hypothesis ID. |
-| `write_ledger` | Append a finding, caveat or follow-up linked to a search. |
-| `request_data` | Queue a catalog and reuse existing jobs for the same file set. |
-| `cache_status` | Check catalog quota, reservations and largest staged jobs before requesting data. |
-| `preview_cache_eviction` | [Preview local catalog space](docs/operations.md#preview-cache-eviction) and check sharing and checksums without deleting files. |
-| `list_requests` | Check requests, job IDs and transfer status. |
-| `query_data` | Summarize exposures or [filter a staged catalog](docs/catalog-analysis.md) by cone, flag masks and numeric cuts with rejection counts. |
-| `match_catalogs` | Match two staged imaging filters by sky position and inspect separations, ambiguous matches and unmatched sources. |
-| `roman_filter` | Look up detector-specific band edges and modeled effective area. |
-| `measure_motion` | Measure attitude scatter from five public telemetry channels. |
-| `compare_catalogs` | Compare two staged catalogs across detector regions and selection cuts. |
-| `roman_cutout` | Inspect calibrated pixels around one or two catalog labels. |
+| `resolve_target` | Resolve a named object through STScI/SIMBAD or validate ICRS coordinates. |
+| `survey_region` | Compare imaging coverage by filter and find files that cover the center. |
+| `search_archive` | Find detector images, slitless spectroscopy metadata and stacked skycells. |
+| `latest_observations` | Sort by visit start or file creation time. Neither gives a release timestamp. |
+| `preview_observation` | Show a public archive thumbnail and exposure flags. |
+| `roman_cutout` | Inspect native calibrated pixels around a sky position, detector position or source labels. |
+| `render_image` | Show a clean detector image or mark peaks and curves. |
+| `analyze_image` | Measure local peaks and highlight possible curved groups for follow-up. |
+| `compare_epochs` | View two exposures at one sky position on a shared stretch, with native grids. |
+| `query_data` | Count detections and inspect a sample with optional sky, flag and numeric cuts. |
+| `match_catalogs` | Compare positions in two filters and report ambiguous and missing matches. |
+| `cache_status` | Check product count, storage, transfer policy and free space. |
+| `check_updates` | Compare a cached product with current archive metadata before choosing to refresh. |
 
-### Check a field before downloading
+For your own calibrated FITS images, enable [local studies](docs/studies.md) with a private `SKYLOG_STUDIES_DIR`. Try a synthetic field offline with `uv run --locked --no-dev skylog science demo --arc`. It contains a curve and a straight streak without a gravitational lens.
 
-> Use `survey_region` to compare F106 and F158 skycells within one arcminute of RA 52.479167°, Dec −52.580556°. Set `budget_bytes=0`. Show the estimated bytes, missing footprints and overlap in each band. Leave the queue unchanged.
+<details>
+<summary>Seven optional tools for approved FITS studies</summary>
 
-[How to interpret coverage and costs](docs/region-survey.md) · [Independent numerical checks](docs/science-checks.md)
+| Tool | What your assistant can do |
+| --- | --- |
+| `science_status` | List approved datasets or find curved groups and limitations in a result. |
+| `science_plan` | Check the approved sky region, inputs and storage. |
+| `science_run` | Analyze a pinned local dataset or reuse its result. |
+| `science_candidates` | Browse measured peaks and shape flags. |
+| `science_inspect` | Inspect one peak or a sequence of peaks along a curve. |
+| `science_artifact` | Show a field, zoom in or mark peaks and curved groups. |
+| `science_compare_positions` | Compare a completed run with reference coordinates and report misses. |
 
-### Find spectra and imaging
+</details>
 
-> Search within 1 arcminute of RA 52.479167°, Dec −52.580556° using `search_archive` with `ra`, `dec`, `radius_arcmin=1` and `optical_element="GRISM"`. Group exposures by visit and compare `pa_aperture` in degrees. Leave the queue unchanged.
+## Contributing
 
-A grism spreads light into spectra. Identified lines can constrain composition and redshift. Skylog locates exposures and reports their orientation. Extracting spectra and checking overlapping sources still require external analysis. [Roman spectroscopy reference](https://roman-docs.stsci.edu/roman-instruments/the-wide-field-instrument/observing-with-the-wfi/wfi-quick-reference)
+[Contributor guide](CONTRIBUTING.md) · [Architecture](docs/architecture.md) · [Changes](CHANGELOG.md) · [Report an issue](https://github.com/whoynes/skylog-mcp/issues/new/choose) · [Security](SECURITY.md)
 
-Use a program, a position with radius up to 30 arcminutes, or `visit_after="2026-10-26"` for detector visits starting after midnight UTC. Visit time differs from publication time. For either search mode, advance `offset` by `limit` until a short page. Searches record metadata only.
-
-### Find stacked catalogs
-
-> Search Roman program 1061 for F158 stacked skycells. Use `search_archive` with `dataset_category="skycell"`, `optical_element="F158"`, `limit=20` and `offset=0`. Advance the offset by 20 until a page returns fewer than 20 rows. Show the file set names and sky footprints. Leave downloads unqueued.
-
-The default search returns individual detector exposures. Omit `detector` for skycells. Each page is recorded separately in file name order. Match tiles across filters by footprint and check exposure time per tile. Pass a selected `fileSetName` to `request_data` to queue its public catalog. Detector cutouts, motion measurements and detector comparisons require individual exposures.
-
-## Research and development
-
-[Research checklist](docs/mcp-checklist.md)
-
-- [Roman sources and licenses](src/skylog/upstream/NOTICE.md) · [Upstream project guide](docs/roman-tools.md)
-- [Reproduce H-001](research/h001/README.md) · [Transfer benchmarks](docs/benchmark.md)
-- [Contributing](CONTRIBUTING.md) · [Report a bug or propose a study](https://github.com/whoynes/skylog-mcp/issues/new/choose) · [Security](SECURITY.md)
-
-Skylog is an independent, experimental project. NASA and STScI do not maintain it. Scientific results require independent validation.
-
-## License
-
-Skylog's original code is [MIT licensed](LICENSE). Bundled third-party code and reference data retain their [upstream terms](src/skylog/upstream/NOTICE.md). Credit the original archive when using Roman observations.
+Skylog’s original code is [MIT licensed](LICENSE). [Third-party terms](src/skylog/upstream/NOTICE.md) and [image credits](docs/research/credits.md) apply separately. [Cite Skylog](CITATION.cff).

@@ -11,35 +11,19 @@ jobs:
       matrix:
         python: ["3.11", "3.13"]
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_PASSWORD: test
-          POSTGRES_DB: skylog_test
-        ports: ['5432:5432']
-        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 10
-    env:
-      SKYLOG_TEST_DATABASE_URL: postgresql://postgres:test@localhost:5432/skylog_test
     steps:
       - uses: actions/checkout@v6
       - uses: astral-sh/setup-uv@v7
       - run: uv sync --locked --python ${{ matrix.python }}
       - run: uv run --locked ruff check
       - run: uv run --locked pytest -q
-      - run: uv build --wheel
-      - name: Check local MCP setup
+      - run: uv build
+      - run: uv run --locked python scripts/check_release.py
+      - name: Verify standalone wheel over stdio
+        run: uv run --locked python scripts/check_standalone.py dist/*.whl
+      - name: Check local plugin and synthetic studies
         if: matrix.python == '3.13'
         run: |
-          uv run --locked python scripts/local.py setup
-          uv run --locked python scripts/check_local.py
-          uv run --locked python scripts/local.py stop
-  rust:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - run: rustup update stable --no-self-update && rustup default stable
-      - run: rustup component add clippy rustfmt
-      - run: cargo fmt --check
-      - run: cargo clippy --locked --all-targets -- -D warnings
-      - run: cargo test --locked
+          uv run --locked --no-dev skylog plugin build
+          uv run --locked --no-dev skylog science demo
+          uv run --locked --no-dev skylog science demo --arc

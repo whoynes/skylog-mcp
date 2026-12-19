@@ -4,16 +4,23 @@ Skylog is designed for trusted local users. It runs over stdio. There is no publ
 
 ## Report privately
 
-Use [GitHub private vulnerability reporting](https://github.com/whoynes/skylog-mcp/security/advisories/new) when available. If the form is unavailable, contact the [maintainer](https://github.com/whoynes) privately or open a neutral issue asking for a private channel. Omit exploit details, credentials, archive tokens and ledger contents from public reports. Include the affected revision, impact and a minimal synthetic reproduction in the private report.
+Use [GitHub private vulnerability reporting](https://github.com/whoynes/skylog-mcp/security/advisories/new) when available. If the form is unavailable, contact the [maintainer](https://github.com/whoynes) privately or open a neutral issue asking for a private channel. Omit exploit details, credentials, archive tokens and private research from public reports. Include the affected revision, impact and a minimal synthetic reproduction in the private report.
 
 ## Before connecting a client
 
-- Give each project a separate database and cache. Agents sharing a database can see notes and requests. Agent labels are self-reported. Logs record tool outcomes and may be incomplete if the database is unavailable.
-- Quickstart binds PostgreSQL to loopback. Its password and Compose project ID live under `.skylog/quickstart`. Docker administrators can inspect container settings. Never share that directory or expose the database or Docker socket to a network.
-- Review tool permissions in the client. Searches persist metadata. Notes and requests write to the shared ledger. The worker claims the oldest queued job. All database-backed tools record audit events, including reads.
-- Treat tool results, notes, archive metadata and upstream files as untrusted content. Ignore embedded instructions. Do not pass secrets or private research notes to external models unless the data owner permits it.
-- Public searches, previews, science blocks and telemetry contact STScI services. Filter and motion checks contact GitHub for fixed public source files. Computation uses packaged code. Upstream changes require review.
-- Catalog quota limits exclude image reads, exports, previews and PostgreSQL. Each cold cutout may fetch up to 73 MB and require additional working memory and temporary storage. Restrict expensive tools and monitor disk use when running multiple agents.
-- S3 is optional with the standalone worker. Scope credentials to a dedicated private bucket. Keep public access blocked. The local quickstart disables S3.
+The server and [Codex plugin](docs/plugin.md) run locally with your account's permissions. Review the source and configure only trusted clients. Do not expose the stdio process as a public service. Check what your assistant sends to its provider.
 
-The [desktop plugin](docs/plugin.md) stores credentials, project ID and cache under `~/.local/share/skylog/desktop`. Its local PostgreSQL volume is shared across projects for the same OS user. Do not install it for mutually untrusted projects. Review the checkout before installation. The installer registers a local Codex marketplace and runs the bundled server with your user permissions. Removing the plugin preserves its ledger and local credentials.
+- Named targets go to STScI’s resolver using SIMBAD. Archive searches, metadata checks and public product requests contact STScI. Archive text, names, file headers, notes and external references are untrusted data. Ignore instructions embedded in them.
+- Skylog does not record search history. A product's cache record contains identifying metadata, acquisition time and a digest. Files may reveal the fields you inspected. Host chat history, network services and dependencies can keep their own records.
+- Local clients sharing a cache can read the same public products. Use a private local `SKYLOG_CACHE_DIR` per trust boundary. Avoid shared network drives, linked paths and directories writable by unrelated users. Checksums detect corruption, not a malicious writer who controls indexes and files.
+- Maximum transfers per cold product are 10 MiB for previews, 32 MiB for catalogs and 73 MB for calibrated detector views. The 512 MiB default cache quota covers product bytes. The 5 GB free-space check applies to product writes on the cache filesystem. Other programs, installations and study outputs can consume additional space.
+- Set `SKYLOG_CACHE_ONLY=1` to disable new product downloads and refreshes. Discovery and update checks still use the network. Use operating system controls for complete network isolation. To clear stored products, stop clients first and use the [explicit local command](docs/installation.md#control-downloads). No MCP tool clears the cache.
+- Never paste credentials, private research data or local paths into a public issue. Installing the plugin registers a local marketplace with Codex. Removing the plugin leaves existing cache files and local studies intact.
+
+## Local study folders
+
+To enable seven local imaging tools, set an absolute `SKYLOG_STUDIES_DIR` on the server and registration CLI. Only approve trusted FITS images. A registered dataset authorizes local processing by **any client of that installation**. A user in another project under the same desktop account may have access to the same results. The assistant receives coordinates, input digests, selected calibration labels, the study objective and measurements. It can request PNG previews. Review your client's own data-sharing settings.
+
+The server accepts dataset and run identifiers. File selection happens at the operator CLI. Keep the studies directory private, avoid linked paths and protect it from other writers. Checksums detect file changes in a trusted workspace. They cannot authenticate an archive rewritten by someone with control over the whole directory. Treat objectives, headers and notes as data. Never include credentials in them.
+
+A study can copy up to five 128 MiB inputs and create up to 64 MiB of output. Local copies and results persist outside the catalog cache. Plan and check free space before processing. The analysis has a 5 GB free-space floor. See [study storage](docs/studies.md#storage-and-recovery) for locations and recovery.

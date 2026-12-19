@@ -6,10 +6,11 @@ from pathlib import Path
 
 import duckdb
 import numpy as np
+from h001_inputs import catalog_paths
 
 root = Path(".skylog")
 rows = json.loads((Path(__file__).with_name("pointing.json")).read_text())["results"]
-paths = [root / "sha256" / r["catalog_sha256"] for r in rows]
+paths = catalog_paths(rows)
 assert len(rows) == len(paths) == 2
 telemetry = root / "h001"
 

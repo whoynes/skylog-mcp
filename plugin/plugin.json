@@ -1,22 +1,22 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "skylog",
-  "version": "0.1.0",
-  "description": "Explore public Roman telescope data and keep a private observation ledger.",
+  "version": "0.3.0",
+  "description": "Find Roman observations, inspect calibrated images and compare source catalogs with your AI assistant.",
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "Skylog",
-        "shortDescription": "Explore Roman observations and calibrated pixels",
-        "longDescription": "Search MAST, compare Roman exposures and share a local PostgreSQL research ledger. Requires uv and Docker Compose.",
+        "shortDescription": "Explore Roman images and catalogs",
+        "longDescription": "Find where Roman observed a target, inspect calibrated pixels and compare filters. Skylog runs locally with uv and reuses verified products in your cache. The research skill helps you check the evidence behind each result.",
         "developerName": "Skylog contributors",
         "websiteURL": "https://github.com/whoynes/skylog-mcp",
         "category": "Productivity",
         "capabilities": ["Read", "Write"],
         "brandColor": "#087E75",
         "defaultPrompt": [
-          "Search Roman program 1054 for two WFI01 F146 exposures and compare their guide modes.",
-          "Review my recent Skylog observations and suggest one follow-up."
+          "Which Roman filters cover the center of the Whirlpool Galaxy? Show me one available preview and give me the observation ID.",
+          "Search Roman program 1054 for two WFI01 F146 exposures. Compare guide modes and exposure times using metadata only."
         ]
       }
     }

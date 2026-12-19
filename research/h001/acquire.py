@@ -12,7 +12,7 @@ import duckdb
 import requests
 
 from skylog import roman
-from skylog.worker import ENDPOINT
+from skylog.roman import ENDPOINT
 
 ROOT = Path(__file__).resolve().parent
 CACHE = ROOT.parents[1] / ".skylog" / "h001"

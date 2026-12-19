@@ -1,7 +1,16 @@
 # Survey a Roman field
 
-Call `survey_region` to compare WFI imaging filters before requesting catalogs.
-For example, this query estimates costs without allowing any new transfer budget.
+Use `survey_region` before choosing an exposure. It queries Roman WFI footprints at MAST without downloading images or catalogs. To check the center of the Whirlpool Galaxy in two filters, pass these arguments.
+
+```json
+{
+  "target": "M51",
+  "radius_arcmin": 1,
+  "filters": ["F062", "F213"]
+}
+```
+
+For stacked skycells near Abell 3128, use coordinates instead.
 
 ```json
 {
@@ -10,66 +19,36 @@ For example, this query estimates costs without allowing any new transfer budget
   "radius_arcmin": 1,
   "program": 1061,
   "filters": ["F106", "F158"],
-  "dataset_category": "skycell",
-  "budget_bytes": 0
+  "dataset_category": "skycell"
 }
 ```
 
-Use ICRS degrees and a positive radius up to 30 arcminutes. Omit the program
-to search across programs. Supply one to five WFI imaging filters. The default
-category is stacked skycells. For individual exposures choose `detector`
-and omit the byte budget. Compare the two categories in separate calls.
+A name goes to STScI/SIMBAD for resolution. Check its returned identity and coordinates, especially for extended objects. Supply ICRS degrees for a fixed position. Use a positive radius up to 30 arcminutes. The default is 3. Omit `program` to search across programs.
+
+The default survey uses individual detector exposures in all eight WFI imaging filters. Specify one to eight filters to narrow the search. Survey stacked skycells separately. GRISM and PRISM are available through `search_archive` as detector metadata.
+
+## Choose an exposure
+
+1. Check `complete` and each filter's `issues`. A failed filter has unknown coverage. A successful empty query has zero matching footprints. Results can change while the archive is updating.
+2. Read `coverage.center_depth` and `center_file_sets`. The latter lists up to 20 distinct file sets whose usable footprints contain the exact center. `center_list_truncated` signals more. The separate `file_set_sample` can include exposures that overlap only the outer cone.
+3. Call `search_archive` with the same position, radius, program and category plus one `optical_element`. Follow `next_offset` to inspect further matches. Check `covers_center`, guide mode, exposure duration, truncation, engineering quality and calibration. Pass a chosen `fileSetName` as `file_set` to product tools.
+
+A survey reads at most five 100-row pages per filter in file name order. If all five are full, it probes one extra row to flag truncation. That row stays out of the coverage estimate. Repeated rows count once. Truncation, stalled paging or conflicting footprints make a band incomplete. Narrow the cone or program and repeat if necessary.
 
 ## Read the coverage
 
-Each filter has a sample of up to 20 file sets, search IDs for all pages and
-a count of duplicates removed by file set name. The query reads up to five
-100-row pages per filter in file name order, plus a one-row probe for overflow.
-The probe is recorded and excluded from coverage. Empty results are recorded.
-A failed archive search rolls back the call. Truncation, stalled paging or
-conflicting footprints make `complete` false. Narrow the region or program
-before relying on the result. Even complete page sequences can change while
-the archive is being updated.
+| Field in `coverage` | Interpretation |
+| --- | --- |
+| `center_depth` | Distinct file sets covering the exact center |
+| `covered_fraction` | Fraction of sampled directions inside at least one usable footprint |
+| `overlap_fraction` | Fraction inside at least two, already included in coverage |
+| `gap_fraction` | Fraction outside every usable footprint |
+| `unknown_footprint_count` | Missing or unsupported shapes excluded from the estimate |
 
-`covered_fraction` counts sampled directions inside one or more footprints.
-`overlap_fraction` counts directions inside at least two and is a subset of
-coverage. `gap_fraction` counts directions outside every usable footprint.
-`center_depth` counts distinct file sets covering the exact center. A stack
-can share exposures with other stacks. Depth does not measure independent
-visits, exposure time, sensitivity or valid pixels.
+The estimator samples 1,024 directions in equal-area radial bands with golden-angle spacing in azimuth. It tests spherical circles and convex polygons with great-circle edges. The center is checked separately. Example gap and overlap coordinates identify sampled points. Small gaps can fall between samples.
 
-The estimator samples 1,024 directions in equal-area radial strata with
-golden-angle spacing in azimuth. It tests spherical circles and convex polygons
-with great-circle edges. Unsupported or missing shapes contribute to
-`unknown_footprint_count`. Fractions then describe the usable subset only.
-All unknown shapes give null fractions. Zero returned rows give zero observed
-coverage. Small gaps can fall between samples. Example coordinates identify
-sampled points, with no guarantee of the extent of a gap or overlap.
+If all returned footprints are unusable, the depth and fractions are unknown. If only some are unusable, those missing shapes could hide additional coverage. Footprints describe geometry. Several file sets may come from one visit, and stacked products can share exposures. Check depth, usable pixels, sensitivity and image quality separately.
 
-## Read the cost estimate
+## Before retrieving products
 
-Omit `budget_bytes` to avoid product manifest requests. For a nonnegative
-budget, up to 150 distinct skycells can be priced. The server queries public
-MAST product metadata in batches of at most 25. It uses the same public
-catalog filename, access, URI and size checks as the transfer worker.
-It verifies up to 64 MiB of staged local files by size and SHA-256.
-No product is downloaded, requested, deleted or reserved. Searches and the
-usual tool audit are recorded in PostgreSQL.
-
-- `known_transfer` includes selected pending jobs, including running
-  reservations, and excludes verified staged hits. Unknown sizes make this
-  a lower bound. Any unresolved or unverifiable product blocks eligibility.
-- `additional_quota` subtracts selected reservations already included in
-  global usage. The check includes global staged and reserved bytes.
-  The product limit is the smaller of the configured limit and 32 MiB so
-  both worker paths can accept the estimate.
-- The disk check allows for all visible reservations. A Python work-once
-  transaction may still appear queued until commit. Other queued jobs,
-  concurrent writers and worker settings can change the available space.
-  Keep extra room for temporary files and database growth.
-- `eligible` describes the selected catalog costs at this instant. An empty
-  filter or a coverage gap can coexist with an affordable selection. Check
-  each filter before requesting data. Use `request_data` for individual jobs.
-  Regional admission and reservations remain separate work.
-
-See [numerical checks](science-checks.md) for the reference implementations.
+Check `cache_status` for local capacity. A [catalog query](catalog-analysis.md) can fetch up to 32 MiB on a cache miss. See the [field guide](field-guide.md#control-downloads) for previews and image transfer costs and the [numerical checks](science-checks.md) for reference calculations.

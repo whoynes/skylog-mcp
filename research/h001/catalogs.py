@@ -5,11 +5,11 @@ from pathlib import Path
 
 import duckdb
 import numpy as np
+from h001_inputs import catalog_paths
 
 out = Path(__file__).resolve().parent
-cache = out.parents[1] / ".skylog"
 pointings = json.loads((out / "pointing.json").read_text())["results"]
-files = [cache / "sha256" / p["catalog_sha256"] for p in pointings]
+files = catalog_paths(pointings)
 cats = [duckdb.read_parquet(str(f)).fetchnumpy() for f in files]
 center = np.mean([[p["ra"], p["dec"]] for p in pointings], axis=0)
 scale = np.array([np.cos(np.radians(center[1])), 1]) * 3600

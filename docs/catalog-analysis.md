@@ -1,20 +1,28 @@
-# Select and match staged Roman sources
+# Select and match Roman sources
 
-Start with `list_requests`. Choose local jobs marked `staged` and copy their exact
-file set names. Both tools verify the size, local URI and SHA-256 before reading
-Parquet. Neither tool queues a job or calls the archive. Keep each returned
-digest with your result. The search ID, filter and calibration context come from
-the latest recorded search for the file set. They may be missing or newer than
-the staged bytes. Check the original product before interpreting calibration.
+Use `survey_region` to check coverage and `search_archive` to select an imaging
+exposure or stacked skycell. Copy each exact `fileSetName`. For a worked
+example, [check a Galactic bulge catalog](bulge.md#2-check-the-catalog).
+
+Check `cache_status` before continuing. Skylog retrieves public
+Parquet catalogs directly from MAST, up to 32 MiB each. A two-filter match may
+need two downloads. The server verifies the size and SHA-256 of each cached
+product before reuse. Set `SKYLOG_CACHE_ONLY=1` in the server environment to
+block new product transfers. Archive searches still contact MAST.
+
+Keep `input.sha256` for a count or both digests under `inputs` for a match,
+along with the selection, filter, calibration and observation metadata.
+The archive may replace products. Use `check_updates` with `kind="catalog"`
+to compare metadata. Matching metadata cannot establish byte equality.
+Set `refresh=true` on a product tool only when you want a fresh download.
 
 ## Count detections inside a cone
 
-Call `query_data` with an input like this. Substitute a staged file set and a
+Call `query_data` with an input like this. Substitute your file set and a
 position inside its footprint. The numbers illustrate syntax only.
 
 ```json
 {
-  "report": "catalog",
   "file_set": "example-a",
   "limit": 5,
   "selection": {
@@ -67,7 +75,7 @@ the sphere. Both sides must have exactly one candidate for a unique match.
 - `samples` contains up to `limit` rows **per group**. Each entry identifies
   a zero-based Parquet row. Ambiguous examples give the nearest candidate,
   the separation in arcseconds and the number of candidates in both directions.
-  Exact ties use file order. Matching also supports text labels up to 128 characters.
+  Exact ties use file order. The catalog reader requires integer labels.
 - Available aperture and Kron fluxes, AB magnitudes and their errors are copied
   in catalog units. No conversion or extinction correction is applied. Check
   [romancal source catalog definitions](https://roman-pipeline.readthedocs.io/en/0.20.2/roman/source_catalog/main.html)
@@ -83,3 +91,7 @@ A positional match alone cannot establish identity. Check epochs, proper
 motion, registration, blends, flags, coverage and depth. Unmatched sources
 can reflect different sensitivities or footprints. Compare alternative radii
 and a shifted control before interpreting associations.
+
+For a counterpart in another survey, use a separate catalog service through
+your assistant. Follow the [research skill’s catalog checks](../src/skylog/skills/skylog-research/references/investigations.md#has-anyone-cataloged-it)
+and record that service’s coverage and source identifiers separately.

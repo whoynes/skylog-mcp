@@ -1,4 +1,4 @@
-"""Bounded selections over a single verified, staged Roman Parquet catalog."""
+"""Bounded selections over a single verified Roman Parquet catalog."""
 
 from __future__ import annotations
 
@@ -204,7 +204,7 @@ def select_sources(path: Path, selection: CatalogSelection, limit: int) -> dict:
             ) from exc
         except duckdb.Error as exc:
             raise ValueError(
-                "staged catalog is not a compatible Roman source catalog"
+                "catalog is not a compatible Roman source catalog"
             ) from exc
     total = sum(counts.values())
     selected = counts.get(0, 0)

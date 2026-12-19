@@ -6,7 +6,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from skylog.cutout import _load, render
+from skylog.cutout import render
+from skylog.local_cache import Cache
+from skylog.local_imaging import _load
 
 KEY = "r0105401002001001001_0002_wfi01_f146"
 DIGEST = "134c2ca8933e7e64b3e307aa4b877be7f2bad0a8c42c7472eb3937563e20ea2d"
@@ -58,7 +60,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("font", help="Path to a local sans-serif TrueType font")
     args = parser.parse_args()
-    pixels, digest = _load(KEY)
-    if digest != DIGEST:
+    pixels, _, entry = _load(Cache(), KEY, refresh=False)
+    if entry.metadata["science_block_sha256"] != DIGEST:
         raise SystemExit("Source changed. Check the new product and catalog positions.")
     plot(pixels, args.font)

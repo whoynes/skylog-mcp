@@ -1,4 +1,4 @@
-"""Detector and attitude checks for previously recorded exposures."""
+"""Detector and attitude checks for Roman exposure metadata."""
 
 import json
 from collections import Counter
@@ -15,18 +15,6 @@ from .upstream.wfi.visit import parse_visit_id
 WFI_REV = "a27d6c722d5339b756406d270a7b73455e3eb495"
 JEFF_REV = "9ade63976b00ddbb4943c714419b9939fec5b5c6"
 AREA = json.loads((Path(__file__).parent / "upstream/peak_area.json").read_text())
-
-
-def exposure(conn, file_set):
-    row = conn.execute(
-        "SELECT metadata FROM events WHERE observation_id=%s ORDER BY id DESC LIMIT 1",
-        (file_set,),
-    ).fetchone()
-    if not row:
-        raise ValueError("Unknown observation")
-    if row[0].get("dataset_category") == "skycell":
-        raise ValueError("Choose a single detector exposure.")
-    return row[0]
 
 
 def filter_info(row):

@@ -6,7 +6,7 @@ dependencies:
   tools:
     - type: "mcp"
       value: "skylog"
-      description: "Local Skylog server for Roman archive searches, research notes and calibrated pixels"
+      description: "Local Skylog server for Roman archive searches, catalogs and calibrated pixels"
       transport: "stdio"
 policy:
   allow_implicit_invocation: true
