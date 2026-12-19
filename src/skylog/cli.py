@@ -8,6 +8,9 @@ from pathlib import Path
 
 
 def _plugin(action, client):
+    command = [action]
+    if client:
+        command.append(client)
     # Only execute a script from our own source tree, never the caller's directory.
     module = Path(__file__).resolve()
     root = module.parents[2]
@@ -19,12 +22,9 @@ def _plugin(action, client):
     ):
         raise SystemExit(
             "This command needs the Skylog source folder. Extract the source ZIP "
-            f"and run 'uv run --locked --no-dev skylog plugin {action}' there."
+            f"and run 'uv run --locked --no-dev skylog plugin {' '.join(command)}' there."
         )
-    args = [sys.executable, str(script), action]
-    if client:
-        args.append(client)
-    os.execv(sys.executable, args)
+    os.execv(sys.executable, [sys.executable, str(script), *command])
 
 
 def main(argv=None):

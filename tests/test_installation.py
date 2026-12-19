@@ -34,6 +34,8 @@ def test_standalone_cli_never_runs_scripts_from_cwd(tmp_path, monkeypatch):
     monkeypatch.setattr(os, "execv", execute)
     with pytest.raises(SystemExit, match="source folder"):
         cli.main(["plugin", "install"])
+    with pytest.raises(SystemExit, match="skylog plugin install claude-code'"):
+        cli.main(["plugin", "install", "claude-code"])
     execute.assert_not_called()
 
 

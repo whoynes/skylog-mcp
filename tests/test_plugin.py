@@ -137,6 +137,7 @@ def test_claude_code_install_checks_existing_registration(
         return subprocess.CompletedProcess(cmd, status, stdout=message, stderr="")
 
     monkeypatch.setattr(subprocess, "run", run)
+    monkeypatch.setattr(subprocess, "check_output", lambda cmd: "[]")
     monkeypatch.setattr(sys, "argv", ["plugin.py", "install", "claude-code"])
     main = runpy.run_path(str(root / "scripts/plugin.py"))["main"]
     if status == 1:
@@ -306,7 +307,23 @@ def test_duplicate_server_refused_before_install(monkeypatch):
     with pytest.raises(ValueError, match="standalone"):
         preflight()
     server["transport"]["env"] = {"PLUGIN_ROOT": "/plugins/skylog"}
-    preflight()
+    with pytest.raises(ValueError, match="plugin"):
+        preflight()
     server["enabled"] = False
     del server["transport"]["env"]
     preflight()
+
+
+def test_claude_plugin_conflict_is_checked_separately(monkeypatch):
+    preflight = runpy.run_path(str(ROOT / "scripts/plugin.py"))["preflight"]
+    monkeypatch.setattr(shutil, "which", lambda name: name)
+    missing = subprocess.CompletedProcess(
+        [], 1, stdout="", stderr="No MCP server named skylog"
+    )
+    monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: missing)
+    plugin = {"id": "skylog@skylog-mcp", "enabled": True}
+    monkeypatch.setattr(subprocess, "check_output", lambda cmd: json.dumps([plugin]))
+    with pytest.raises(ValueError, match="existing skylog plugin"):
+        preflight("claude")
+    plugin["enabled"] = False
+    preflight("claude")

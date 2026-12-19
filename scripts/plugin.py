@@ -159,17 +159,23 @@ def preflight(client="codex"):
             or "No MCP server named" not in check.stdout + check.stderr
         ):
             raise ValueError("Check your Claude Code MCP settings.")
-        return
     try:
-        servers = json.loads(
-            subprocess.check_output(["codex", "mcp", "list", "--json"])
-        )
-        duplicate = any(
-            server["name"] == "skylog"
-            and server["enabled"]
-            and "PLUGIN_ROOT" not in (server["transport"].get("env") or {})
-            for server in servers
-        )
+        if client == "claude":
+            # Plugin servers are namespaced and invisible to "mcp get skylog".
+            plugins = json.loads(
+                subprocess.check_output(["claude", "plugin", "list", "--json"])
+            )
+            duplicate = any(
+                plugin["enabled"] and plugin["id"].startswith("skylog@")
+                for plugin in plugins
+            )
+        else:
+            servers = json.loads(
+                subprocess.check_output(["codex", "mcp", "list", "--json"])
+            )
+            duplicate = any(
+                server["name"] == "skylog" and server["enabled"] for server in servers
+            )
     except (
         AttributeError,
         KeyError,
@@ -178,12 +184,12 @@ def preflight(client="codex"):
         subprocess.CalledProcessError,
     ):
         raise ValueError(
-            "Check your Codex CLI installation and MCP settings."
+            f"Check your {client} CLI installation and MCP settings."
         ) from None
     if duplicate:
         raise ValueError(
-            "A standalone skylog MCP server is enabled. Keep it or disable it "
-            "before installing the plugin. No Codex settings were changed."
+            "An existing skylog plugin or standalone server is enabled. "
+            "Remove it before switching installations. No settings were changed."
         )
 
 
