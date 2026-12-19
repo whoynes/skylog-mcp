@@ -8,7 +8,7 @@ After [connecting Skylog](installation.md), try these prompts in your assistant.
 
 `survey_region` gives a quick view across filters. `search_archive` gives the details of individual exposures. A detector can overlap the search area and still miss the galaxy's center. Check `covers_center` before asking for a close-up. [How to read coverage](region-survey.md)
 
-If the name is ambiguous, try a catalog identifier or specify a position. Use right ascension (RA) and declination (Dec) in ICRS degrees. The radius is in arcminutes.
+If name lookup times out or gives an ambiguous result, replace `target` with [M51’s coordinates](research/credits.md#whirlpool-galaxy) for this example. Use `ra=202.469575` and `dec=47.195258` in ICRS degrees. Keep the radius in arcminutes.
 
 ## See the pixels
 
