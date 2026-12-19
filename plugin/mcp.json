@@ -4,7 +4,7 @@
     "skylog": {
       "type": "stdio",
       "command": "uv",
-      "args": ["run", "--locked", "--no-dev", "--directory", "${PLUGIN_ROOT}", "python", "scripts/local.py", "--desktop", "serve"],
+      "args": ["run", "--locked", "--no-dev", "--directory", "${PLUGIN_ROOT}", "skylog-mcp"],
       "cwd": "${PLUGIN_ROOT}"
     }
   }

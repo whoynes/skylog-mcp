@@ -10,9 +10,9 @@ Imagine counting stars twice in just over a minute of exposure time per frame. T
 
 ## Try it yourself
 
-> Search Roman program 1054, detector WFI01, filter F146. Find visit 0105401002001001001, exposures 0001 and 0002. Compare their guide modes, truncation flags and exposure times. Give me the search IDs and file set names. Leave the transfer queue unchanged.
+> Search Roman program 1054, detector WFI01, filter F146. Find visit 0105401002001001001, exposures 0001 and 0002. Compare their guide modes, truncation flags and exposure times. Give me the search criteria and file set names. Use metadata only.
 
-Both observations on September 15, 2026 were unguided, both were flagged as truncated and each had a nominal integration of 66.41 seconds. To inspect the image, follow the [detector cutout walkthrough](../bulge.md). That step needs a local catalog and can transfer image pixels.
+Both observations on September 15, 2026 were unguided, both were flagged as truncated and each had a nominal integration of 66.41 seconds. To inspect the image, follow the [detector cutout walkthrough](../bulge.md). A detector position needs only the image. Centering on catalog labels also retrieves the catalog.
 
 ## Change one counting rule
 

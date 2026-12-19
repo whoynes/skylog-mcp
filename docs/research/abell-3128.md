@@ -31,6 +31,6 @@ For example, the optical center of [North](north-field.md) lies 32.2″ from P03
 
 ## Find this field
 
-> Use Skylog's survey_region to compare F106 and F158 skycell coverage in program 1061 within 6 arcminutes of ICRS RA 52.479167°, Dec −52.580556°. Set budget_bytes to 0. Explain any gaps and whether the search was complete.
+> Use Skylog's survey_region to compare F106 and F158 skycell coverage in program 1061 within 6 arcminutes of ICRS RA 52.479167°, Dec −52.580556°. Explain any gaps and whether the search was complete. Use metadata only.
 
 This checks a small part of the mapped region. [How to read coverage estimates](../region-survey.md) · [Image and data credits](credits.md)

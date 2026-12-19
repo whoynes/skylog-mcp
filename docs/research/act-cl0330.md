@@ -66,6 +66,6 @@ An earlier research experiment used a different, more permissive peak list. It m
 
 ## Find this field
 
-> Use Skylog to search Roman program 1061 for F158 skycells within 1 arcminute of ICRS RA 52.737264°, Dec −52.4702655°. List the file sets and search IDs. Leave downloads unqueued.
+> Use Skylog to search Roman program 1061 for F158 skycells within 1 arcminute of ICRS RA 52.737264°, Dec −52.4702655°. List the file sets and search criteria. Use metadata only.
 
 [Compare the unresolved North case](north-field.md) · [Image and data credits](credits.md)

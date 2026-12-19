@@ -6,7 +6,7 @@ Skylog prepared these displays from public astronomical observations. The images
 
 ## Roman observations
 
-These studies use NASA Nancy Grace Roman Space Telescope commissioning observations from programs **1049, 1054 and 1061**. We obtained the data through the [Mikulski Archive for Space Telescopes](https://mast.stsci.edu/) at the Space Telescope Science Institute (STScI). The Association of Universities for Research in Astronomy operates STScI under NASA contract NAS5-26555 for Roman.
+These studies use NASA Nancy Grace Roman Space Telescope commissioning observations from programs **1049, 1054, 1061 and 1089**. We obtained the data through the [Mikulski Archive for Space Telescopes](https://mast.stsci.edu/) at the Space Telescope Science Institute (STScI). The Association of Universities for Research in Astronomy operates STScI under NASA contract NAS5-26555 for Roman.
 
 See the [public commissioning release](https://archive.stsci.edu/blog/2026/12-Dec/roman-release.html), [MAST data use policy](https://archive.stsci.edu/publishing/data-use) and [mission acknowledgments](https://archive.stsci.edu/publishing/mission-acknowledgements). The observations and third-party model products retain their own terms. Skylog's software license covers its original code.
 
@@ -17,6 +17,17 @@ See the [public commissioning release](https://archive.stsci.edu/blog/2026/12-De
 | [North](north-field.md) | 1061 | ICRS 52.486665°, −52.364095°. Skycell 054m53x63y64. |
 | [Abell 3128 field](abell-3128.md) | 1061 | Map origin ICRS 52.479167°, −52.580556°. [STScI observation history](https://roman-docs.stsci.edu/roman-news-hub/roman-commissioning-datasets/image-mosaics-datasets) |
 | [COSMOS Group 193](cosmos.md) | 1049 | ICRS 150.092250°, +2.392956°. F062 and F158 catalogs, 26 skycells per filter. |
+
+## Whirlpool Galaxy
+
+The [side-by-side view of M51](../assets/m51-comparison.png) is the PNG returned by Skylog 0.3.0 `compare_epochs` for program 1089. Each WFI02 panel shows 257 detector pixels per side at ICRS 202.469575°, +47.195258°, magnified twice for display. Both observations began on 16 December 2026. Use the file sets in the order shown.
+
+| Panel | File set | Science block SHA-256 |
+| --- | --- | --- |
+| F062, left | `r0108906044001001001_0003_wfi02_f062` | `4e35942a179711fc61a310b4477d7fedde32879d789948c23a4ceebbe2db7226` |
+| F213, right | `r0108906044001003001_0003_wfi02_f213` | `86daf20f9e929719d5dcc4cfb2713abd8e25db63aaba780c41756338db16b911` |
+
+The view uses a shared inverse hyperbolic sine stretch. A WCS transform selects the center on each native grid. The images have no relative registration, point-spread function correction or data quality mask. MAST marked both exposures truncated while both ASDF headers reported no truncation. Skylog flags this disagreement and retains the caution. Dark specks in both views also warrant a detector check. The infrared and visible bands sample different light, so the contrast differences cannot establish a change over time. The checksums identify compressed science blocks, not complete archive products.
 
 ## Color and scale
 

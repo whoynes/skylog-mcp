@@ -21,7 +21,7 @@ Can you spot the thin blue arc curling under the bright galaxy on the left? Both
 
 ## What you can repeat
 
-These are **worked examples** from Skylog's December 2026 investigations. Read them offline with no installation. Each page includes a small archive search for a connected assistant. The prompts request metadata, record searches locally and leave the download queue alone.
+These are **worked examples** from Skylog's December 2026 investigations. Read them offline with no installation. Each page includes a small archive search for a connected assistant. The prompts request metadata only. Save the file set names and search criteria to repeat a search later.
 
 The advanced reconstructions, lens fits and sensitivity calculations used separate research workflows. The pages identify which conclusions came from Roman observations, which depended on other surveys or models, and where the evidence ran out. An archive search alone won't rebuild these figures.
 

@@ -1,44 +1,43 @@
 # Skylog for Codex
 
-The local plugin brings the Skylog research skill and MCP server into Codex. You install it from a trusted source folder on your computer. It has no public directory listing or hosted endpoint.
+The local plugin installs the Skylog research skill and MCP server together. Codex runs Skylog on your computer. You need [uv](https://docs.astral.sh/uv/getting-started/installation/) and a [Codex CLI](https://developers.openai.com/codex/cli/) that supports `codex plugin add`. Your desktop app must be able to find `uv` on its PATH.
 
-**Already connected?** The plugin and standalone server both register as `skylog`. They keep separate ledgers. Keep your existing connection to use its history. Installation stops if Codex already has an enabled standalone Skylog server. It leaves that connection in place.
+**Already connected?** Choose one Skylog connection. The plugin and standalone server both register as `skylog`. The installer stops if an enabled standalone server would conflict. It leaves that connection in place. For a previous plugin version, see [Updating](#updating).
 
 ## Install
 
-1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/), [Docker with Compose v2](https://docs.docker.com/compose/install/) and a [Codex CLI](https://developers.openai.com/codex/cli/) that supports `codex plugin add`. Start Docker. Your desktop app must be able to find both `uv` and `docker` on PATH.
-2. From the [repository](https://github.com/whoynes/skylog-mcp), choose **Code → Download ZIP** and extract it to a permanent location, or use a trusted checkout. The ZIP route works without Git.
-3. Open a terminal in the folder containing `pyproject.toml` and run
+From the [repository](https://github.com/whoynes/skylog-mcp), choose **Code → Download ZIP** and extract it to a permanent location, or use a trusted checkout. Open a terminal in the folder containing `pyproject.toml` and run
 
 ```sh
 uv run --locked --no-dev skylog plugin install
 ```
 
-The installer builds a local marketplace, starts PostgreSQL 17 on a random loopback port, checks that the ledger is readable and adds `skylog@skylog-local` to the current Codex profile. Keep the source directory and its generated marketplace in place. Initial setup and first launch need internet access.
+The installer creates a local marketplace and adds `skylog@skylog-local` to your current Codex profile. Keep the source directory and generated marketplace in place. Initial setup and first launch need internet access for the locked Python dependencies.
 
 Open a new session and ask
 
-> Use Skylog to search Roman program 1054, WFI01, F146. Show two exposures with their guide modes, durations and search ID. Leave the download queue untouched.
+> Use Skylog to find the Whirlpool Galaxy. Which Roman filters cover its center? Show me a preview if one exists and include its observation ID.
+
+For a metadata-only check, ask
+
+> Search Roman program 1054, WFI01, F146. Compare two exposures by duration and guide mode. Skip image and catalog downloads.
 
 For the installed plugin list, run `codex plugin list --marketplace skylog-local`. See the [Codex plugin guide](https://developers.openai.com/plugins/build/plugins) for local marketplace details.
 
-## Data and lifecycle
+## Your data
 
-All projects using the plugin under the same OS account share **one desktop ledger**. Keep `~/.local/share/skylog/desktop` private. Back up this folder together with its Docker database volume. It holds the password, Compose project ID, cache and default local studies. [Review the security notes](../SECURITY.md) before sharing a computer.
+By default, trusted agents under the same OS account share verified products in `~/.cache/skylog/products-v1`. Named targets go to STScI’s resolver. Archive searches and public product requests contact STScI. An uncached detector image can transfer up to 73 MB. Ask Skylog for its cache status before a large investigation. [Control downloads](installation.md#control-downloads)
 
-Run the following commands from the original source folder. The `--desktop` flag selects the plugin's data.
+Save findings and the exact inputs for important measurements in your project. The [research skill](field-guide.md#use-the-research-skill) can guide an assistant through external catalog checks and saving notes with other connected tools. [Review the security notes](../SECURITY.md) before sharing a computer.
 
-| Goal | Command |
-| --- | --- |
-| Check readiness | `uv run --locked --no-dev skylog status --desktop` |
-| Stage the oldest catalog request | `uv run --locked --no-dev skylog stage --desktop` |
-| Stop the database | `uv run --locked --no-dev skylog stop --desktop` |
-| Resume or apply database updates | `uv run --locked --no-dev skylog setup --desktop` |
+## Updating
 
-Check `list_requests` before staging. Cutouts can transfer up to 73 MB directly on a cold read.
+To switch installations, remove the plugin and its marketplace registration, then [install](#install) from the new trusted source folder and reopen Codex. These removal commands leave cached products and study files in place.
 
-- **Update** the trusted source in place and repeat the install command. Reopen Codex.
-- **Uninstall** by stopping the desktop database, then running `codex plugin remove skylog@skylog-local` and `codex plugin marketplace remove skylog-local`. Local settings and the database volume remain available for recovery.
+```sh
+codex plugin remove skylog@skylog-local
+codex plugin marketplace remove skylog-local
+```
 
 ## Build without installing
 
@@ -46,8 +45,8 @@ Check `list_requests` before staging. Cutouts can transfer up to 73 MB directly 
 uv run --locked --no-dev skylog plugin build
 ```
 
-This writes a versioned ZIP under `dist/` and a local marketplace under `dist/skylog-local/`. Building leaves Docker and your Codex profile untouched. The ZIP contains the manifests, packaged skill, Python source, lockfile, Compose file and licenses. Python dependencies and the PostgreSQL image are fetched separately. Use the source folder for installation.
+This writes a versioned ZIP under `dist/` and a local marketplace under `dist/skylog-local-v3/`. Building leaves your Codex profile untouched. The ZIP contains the manifests, packaged skill, Python source, lockfile and licenses. Use the source folder for installation.
 
-Maintainers should review [the plugin source list](../plugin/files.txt) when adding modules, migrations or skill references. The builder reads the same explicit inputs from a checkout and an extracted archive. Keep the plugin and project versions aligned.
+Maintainers should review [the plugin source list](../plugin/files.txt) when adding modules or skill references. The builder reads the same explicit inputs from a checkout and an extracted archive. Keep the plugin and project versions aligned.
 
 [Connection troubleshooting](troubleshooting.md) · [Standalone MCP setup](installation.md)

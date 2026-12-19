@@ -1,74 +1,61 @@
 # Connect Skylog to your assistant
 
-Choose one connection. Both use a private PostgreSQL database on your computer. The plugin and standalone server keep **separate research histories**. If Skylog is already connected, keep using that installation to retain access to your work.
-
-| What you want | Route |
-| --- | --- |
-| Install the research skill and server together in Codex | [Install the local plugin](plugin.md) |
-| Connect a local MCP client such as Claude Desktop or Codex | [Set up the standalone server](#standalone-server) |
-| Try image analysis with no Docker or client | [Run a synthetic example](#try-image-analysis) |
-| Use your own PostgreSQL instance | [Operations guide](operations.md) |
-| Browse example images and learn the methods | [Explore the project](../README.md) without installing anything |
-
-## Try image analysis
-
-Download the source folder and install [uv](https://docs.astral.sh/uv/getting-started/installation/). In the folder containing `pyproject.toml`, run
-
-```sh
-uv run --locked --no-dev skylog science demo
-```
-
-This generates a synthetic field and saves a local analysis. It uses no telescope observations and needs no PostgreSQL database. Use `uv run --locked --no-dev skylog science list` to find the saved run.
+Choose one connection. Both options launch the same Python server on your computer over stdio. The [Codex plugin](plugin.md) includes the research skill. Standalone clients can use the `investigate` prompt or read `skill://skylog-research/SKILL.md` for the same workflow.
 
 ## Standalone server
 
-### 1. Get the source folder
-
-Download the **source ZIP** from the [Skylog repository](https://github.com/whoynes/skylog-mcp) using **Code → Download ZIP** or take a trusted checkout. Extract the archive to a permanent location. Open a terminal in the folder containing `pyproject.toml` and `compose.yaml`.
-
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and [Docker with Compose v2](https://docs.docker.com/compose/install/). Start Docker. You can skip Git when using the ZIP. The commands below use the source distribution. Keep the folder and its hidden `.skylog` settings private.
-
-### 2. Start Skylog
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/), extract a trusted Skylog source archive to a permanent folder and locate `pyproject.toml` and `uv.lock`. The first launch needs internet access for Python 3.11 or newer and the locked dependencies. On macOS or Linux, open a terminal in that folder and register the command in Codex.
 
 ```sh
-uv run --locked --no-dev skylog setup
+codex mcp add skylog -- uv run --locked --no-dev --directory "$PWD" skylog-mcp
 ```
 
-The first run requires internet access for packages and the PostgreSQL image. Setup creates a local password, starts PostgreSQL 17 on a random loopback port, applies schema updates and checks that a new MCP session can read the ledger. That read creates an audit entry. No Roman observations are requested during setup. Skylog needs no separate model API key or AWS account.
+For other clients, add this server to your existing MCP configuration. Replace the directory with the absolute path to that folder. Use the absolute path to `uv` if your desktop app cannot find it.
 
-### 3. Connect your client
+```json
+{
+  "mcpServers": {
+    "skylog": {
+      "command": "uv",
+      "args": ["run", "--locked", "--no-dev", "--directory", "/absolute/path/to/skylog", "skylog-mcp"]
+    }
+  }
+}
+```
 
-Wait for **Skylog is ready**. Setup prints two configurations. Use only the format your client accepts.
+Start a new client session and look for [13 Roman tools](../README.md#tools). Ask **“Use Skylog to check which Roman filters cover M51. Use metadata only.”** The assistant can follow a promising result with a preview or calibrated cutout. [Try a second question](field-guide.md)
 
-- **Codex** — add the printed TOML block to your Codex configuration.
-- **Other local MCP clients** — merge the printed `skylog` entry under `mcpServers` in the client's JSON configuration. Keep all existing entries.
+The client starts and stops the server. A terminal running `skylog-mcp` directly waits for MCP messages. There is no browser address or interactive shell. Keep development and user installations in separate folders because uv syncs the selected dependency groups in each environment.
 
-Restart the client. The generated configuration uses absolute paths and contains no database password. The client launches the server over standard input and output. It needs access to Docker on its PATH. Allow 180 seconds for an image request if the client supports a tool timeout.
+## Install from a wheel
 
-### 4. Ask your first question
+If you already have the built wheel, use it directly. For instance, set the MCP command to `uvx` and use these arguments, replacing the path with the absolute path to your file.
 
-> Use Skylog to search Roman program 1054, detector WFI01 and filter F146. Show two observations with their guide modes, durations and search ID. Explain the differences in plain language. Leave the transfer queue unchanged.
+```json
+["--from", "/absolute/path/to/skylog_mcp-0.3.0-py3-none-any.whl", "skylog-mcp"]
+```
 
-A search records archive metadata. It does not download image pixels or catalogs. For a first look at the pixels, try the [Galactic bulge walkthrough](bulge.md).
+A wheel resolves compatible dependencies on first use. The source route pins the full environment. Building or installing the Codex plugin requires the source tree.
 
-## Everyday commands
+## Control downloads
 
-Run these in the same source folder. The desktop plugin uses [its own commands](plugin.md#data-and-lifecycle).
+Set environment variables on the MCP **server** in your client and restart it. Keep the default settings for routine use.
 
-| Goal | Command |
+| Setting | Default and behavior |
 | --- | --- |
-| Check readiness without starting containers | `uv run --locked --no-dev skylog status` |
-| Print the client settings again | `uv run --locked --no-dev skylog connect` |
-| Stage the oldest queued catalog | `uv run --locked --no-dev skylog stage` |
-| Stop PostgreSQL and retain data | `uv run --locked --no-dev skylog stop` |
-| Resume after stopping or rebooting | `uv run --locked --no-dev skylog setup` |
+| `SKYLOG_CACHE_DIR` | `~/.cache/skylog`. A private `products-v1` subdirectory holds verified files and provenance. |
+| `SKYLOG_CACHE_BYTES` | `536870912` (512 MiB). Stops new transfers at the quota. Existing products remain readable. |
+| `SKYLOG_CACHE_ONLY` | `0`. With `1`, product tools reject cache misses and refreshes. Name resolution, discovery and update checks can still contact STScI. |
+| `SKYLOG_STUDIES_DIR` | Unset. An absolute path enables seven optional [FITS study tools](studies.md). Use the same setting on the registration CLI. |
 
-Ask your assistant to check `list_requests` and `cache_status` before staging. One invocation of `stage` handles at most one job. A cold image cutout may transfer up to 73 MB outside the catalog quota.
+The cache checks space for the entire transfer limit plus a 5 GB reserve and small metadata allowance. Allow 10 MiB per preview, 32 MiB per catalog and 73 MB per image. A label-centered cutout may need both a catalog and an image. Large matching jobs and comparisons can require two products. Archive products unavailable publicly or exceeding the supported limits will fail.
 
-## Updates and removal
+Independent clients using the same private local folder share completed bytes and serialize transfers. Each cache hit verifies its checksum. `check_updates` compares archive metadata. Matching metadata leaves the current byte identity **unknown**. Use `refresh=true` on a product tool to fetch a fresh copy. Superseded bytes may remain so active readers can finish.
 
-Back up the Docker volume, local `.skylog/quickstart` settings, studies and cache together. Stop the client and database before moving the project. Update the trusted source in place, retaining your hidden settings. Rerun setup and restart the assistant. If you move to a different folder or recreate the environment, update the connection using the freshly printed paths. Extracting a fresh copy in another location gives you a separate standalone ledger unless you restore the matching state.
+To free the entire local product cache, stop all its clients, select the same cache directory in your shell and run `uv run --locked --no-dev skylog clear-cache --confirm` from the source folder. This removes local product blobs and indexes only. Keep separate notes and copies of any indispensable research inputs.
 
-To disconnect, stop Skylog and remove only its entry from your MCP client. Stopping preserves the database and cache. Keep your settings and backups for future access.
+## Try image analysis
 
-[Fix a connection problem](troubleshooting.md) · [Storage and recovery](operations.md#storage-and-recovery) · [Review data access](../SECURITY.md)
+Try the [synthetic curve exercise](studies.md#follow-a-curve) with a straight streak as a control. To share the results with your assistant, [set the same private study directory](studies.md#ask-your-assistant) in the terminal and on the server.
+
+[Security and data handling](../SECURITY.md) · [Troubleshooting](troubleshooting.md)

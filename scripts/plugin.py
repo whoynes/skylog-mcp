@@ -5,13 +5,12 @@ import json
 import re
 import shutil
 import subprocess
-import sys
 import tomllib
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
-MARKET = ROOT / "dist" / "skylog-local"
+MARKET = ROOT / "dist" / "skylog-local-v3"
 
 
 def source(root, name):
@@ -25,22 +24,14 @@ def source(root, name):
 def inventory(root):
     # The same reviewed allowlist is required in a ZIP and a Git checkout.
     files = {
-        name: source(root, name)
-        for name in (
-            "pyproject.toml",
-            "uv.lock",
-            "LICENSE",
-            "compose.yaml",
-            "scripts/local.py",
-            "scripts/check_local.py",
-        )
+        name: source(root, name) for name in ("pyproject.toml", "uv.lock", "LICENSE")
     }
     for name in ("plugin.json", "mcp.json", "README.md"):
         files[name] = source(root, f"plugin/{name}")
     source_list = source(root, "plugin/files.txt").read_text(encoding="utf-8")
     for name in source_list.splitlines():
         if name in files or not re.fullmatch(
-            r"src/skylog/(?:[\w-]+/)*[\w-]+\.(?:py|txt|json|sql|md|yaml)", name
+            r"src/skylog/(?:[\w-]+/)*[\w-]+\.(?:py|txt|json|md|yaml)", name
         ):
             raise ValueError(f"Review the path in plugin/files.txt: {name}")
         files[name] = source(root, name)
@@ -107,7 +98,7 @@ def package(destination, *, root=ROOT):
 
 
 def preflight():
-    for program in ("codex", "docker", "uv"):
+    for program in ("codex", "uv"):
         if not shutil.which(program):
             raise ValueError(f"Install {program} and make it available on PATH.")
     try:
@@ -117,17 +108,23 @@ def preflight():
         duplicate = any(
             server["name"] == "skylog"
             and server["enabled"]
-            and "--desktop" not in (server["transport"].get("args") or [])
+            and "PLUGIN_ROOT" not in (server["transport"].get("env") or {})
             for server in servers
         )
-    except (KeyError, TypeError, json.JSONDecodeError, subprocess.CalledProcessError):
+    except (
+        AttributeError,
+        KeyError,
+        TypeError,
+        json.JSONDecodeError,
+        subprocess.CalledProcessError,
+    ):
         raise ValueError(
             "Check your Codex CLI installation and MCP settings."
         ) from None
     if duplicate:
         raise ValueError(
             "A standalone skylog MCP server is enabled. Keep it or disable it "
-            "before installing the plugin. The plugin uses a separate ledger."
+            "before installing the plugin. No Codex settings were changed."
         )
 
 
@@ -144,10 +141,6 @@ def main():
     if opts.action == "install":
         try:
             subprocess.run(
-                [sys.executable, str(ROOT / "scripts/local.py"), "--desktop", "setup"],
-                check=True,
-            )
-            subprocess.run(
                 ["codex", "plugin", "marketplace", "add", str(MARKET)], check=True
             )
             subprocess.run(
@@ -155,8 +148,8 @@ def main():
             )
         except subprocess.CalledProcessError:
             parser.error(
-                "Installation stopped. Check Docker and Codex plugin support. "
-                "See docs/troubleshooting.md for recovery."
+                "Installation stopped. Check Codex plugin support and any existing "
+                "skylog-local marketplace. See docs/plugin.md for recovery."
             )
         print("Skylog plugin installed. Open a new Codex session to start exploring.")
 

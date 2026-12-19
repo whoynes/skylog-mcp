@@ -4,7 +4,7 @@ title: "[Bug] "
 body:
   - type: markdown
     attributes:
-      value: "For vulnerabilities follow SECURITY.md. Remove credentials, local paths and private ledger data."
+      value: "For vulnerabilities follow SECURITY.md. Remove credentials, local paths and private research data."
   - type: textarea
     id: environment
     attributes:

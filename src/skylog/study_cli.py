@@ -14,7 +14,7 @@ def main(argv):
     sub = {
         name: actions.add_parser(name, help=help_text)
         for name, help_text in (
-            ("demo", "Generate and analyze a synthetic sky field without a database"),
+            ("demo", "Generate and analyze a synthetic sky field offline"),
             ("register", "Approve a fixed crop of local calibrated FITS images"),
             ("list", "List approved datasets and saved runs"),
             ("plan", "Review processing and storage for an approved dataset"),
@@ -22,10 +22,6 @@ def main(argv):
             ("show", "Locate the record and products of a previous run"),
         )
     }
-    for action in sub.values():
-        action.add_argument(
-            "--desktop", action="store_true", help="Use the plugin study folder"
-        )
     for name in ("register", "plan", "run"):
         sub[name].add_argument("dataset_id")
     sub["show"].add_argument("run_id")
@@ -45,7 +41,7 @@ def main(argv):
     reg.add_argument("--parent", help="Run ID of the previous study")
     opts = parser.parse_args(argv)
     try:
-        root = studies.configured_root(opts.desktop)
+        root = studies.configured_root()
         if opts.action == "list":
             result = studies.inventory(root)
         elif opts.action == "show":

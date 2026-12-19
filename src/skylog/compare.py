@@ -1,19 +1,13 @@
-"""Bounded, descriptive comparisons of two staged Roman source catalogs.
-
-The comparison intentionally operates on detector coordinates, matching the
-H-001 replication.  Catalog paths are never SQL text: they are resolved from
-the ledger's staged jobs and bound to DuckDB's ``read_parquet`` parameter.
-"""
+"""H-001 detector-cell statistics for a pair of local Roman Parquet catalogs."""
 
 from __future__ import annotations
 
+import hashlib
 import math
+from pathlib import Path
 from typing import Any
 
 import duckdb
-from psycopg.rows import dict_row
-
-from .catalog import _cache_file
 
 _LOW = 128.0
 _HIGH = 3968.0
@@ -117,42 +111,18 @@ _LIMITATIONS = (
 )
 
 
-def _file_set(value: str, label: str) -> str:
-    if not isinstance(value, str) or not value.strip():
-        raise ValueError(f"{label} must be a non-empty string")
-    if len(value) > 512:
-        raise ValueError(f"{label} is too long")
-    return value
-
-
-def _jobs(conn, first: str, second: str) -> dict[str, dict[str, Any]]:
-    """Resolve exactly the two requested staged jobs using bound parameters."""
-    with conn.cursor(row_factory=dict_row) as cur:
-        cur.execute(
-            """
-            SELECT file_set, uri, sha256, size_bytes
-            FROM retrieval_jobs
-            WHERE file_set IN (%s, %s) AND status = 'staged'
-              AND NOT EXISTS (
-                SELECT 1 FROM events WHERE observation_id = retrieval_jobs.file_set
-                AND metadata->>'dataset_category' = 'skycell'
-              )
-            """,
-            (first, second),
-        )
-        rows = cur.fetchall()
-    jobs = {row["file_set"]: row for row in rows}
-    missing = [name for name in (first, second) if name not in jobs]
-    if missing:
-        raise ValueError("both file sets must be known and staged detector exposures")
-    return jobs
-
-
 def _catalog_stats(
     path,
 ) -> tuple[int, int, dict[int, dict[int, dict[str, Any]]], dict[int, dict[str, Any]]]:
-    """Read bounded aggregate rows from one local staged Parquet catalog."""
-    db = duckdb.connect(":memory:")
+    """Read bounded aggregate rows from one local Parquet catalog."""
+    db = duckdb.connect(
+        ":memory:",
+        config={
+            "threads": "1",
+            "memory_limit": "256MB",
+            "max_temp_directory_size": "0B",
+        },
+    )
     try:
         counts_row = db.execute(_COUNT_QUERY, [str(path)]).fetchone()
         rows, interior_rows = (int(counts_row[0]), int(counts_row[1]))
@@ -160,9 +130,7 @@ def _catalog_stats(
         morphology_rows = db.execute(_MORPHOLOGY_QUERY, [str(path)]).fetchall()
     except duckdb.Error as exc:
         # Avoid exposing DuckDB's SQL/path details at the application boundary.
-        raise ValueError(
-            "staged catalog is not a compatible Roman source catalog"
-        ) from exc
+        raise ValueError("catalog is not a compatible Roman source catalog") from exc
     finally:
         db.close()
 
@@ -270,25 +238,21 @@ def _morphology(values: dict[str, Any]) -> dict[str, float | None]:
     }
 
 
-def compare_catalogs(conn, first: str, second: str) -> dict[str, Any]:
-    """Compare two distinct staged local Roman catalogs.
+def compare_catalogs(first: Path, second: Path) -> dict[str, Any]:
+    """Compare two local detector catalogs with the H-001 selection.
 
-    The result is descriptive only.  It uses the H-001 interior detector
-    square, 64 paired cells, and fixed minimum-significance thresholds.
+    Both inputs are chosen by the researcher. The MCP never accepts these paths.
     """
-    first = _file_set(first, "first")
-    second = _file_set(second, "second")
-    if first == second:
-        raise ValueError("first and second file sets must be distinct")
-
-    jobs = _jobs(conn, first, second)
-    paths = {name: _cache_file(jobs[name]) for name in (first, second)}
+    if first.samefile(second):
+        raise ValueError("Use two distinct catalogs.")
     reports = {}
     for name in (first, second):
-        rows, interior_rows, stats, morphology = _catalog_stats(paths[name])
+        with name.open("rb") as handle:
+            digest = hashlib.file_digest(handle, "sha256").hexdigest()
+        rows, interior_rows, stats, morphology = _catalog_stats(name)
         reports[name] = {
-            "file_set": name,
-            "sha256": jobs[name]["sha256"],
+            "filename": name.name,
+            "sha256": digest,
             "rows": rows,
             "interior_rows": interior_rows,
             "stats": stats,
@@ -315,7 +279,7 @@ def compare_catalogs(conn, first: str, second: str) -> dict[str, Any]:
         "catalogs": [
             {
                 key: reports[name][key]
-                for key in ("file_set", "sha256", "rows", "interior_rows")
+                for key in ("filename", "sha256", "rows", "interior_rows")
             }
             for name in (first, second)
         ],

@@ -1,22 +1,22 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "skylog",
-  "version": "0.2.0",
-  "description": "Explore Roman observations, count catalog detections and record findings in a local research ledger.",
+  "version": "0.3.0",
+  "description": "Find Roman observations, inspect calibrated images and compare source catalogs with your AI assistant.",
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "Skylog",
-        "shortDescription": "Explore Roman observations and record findings",
-        "longDescription": "Search the public Roman archive, inspect exposures and reuse staged catalogs. Save methods and findings in a local PostgreSQL ledger for another session to check. Requires uv and Docker Compose.",
+        "shortDescription": "Explore Roman images and catalogs",
+        "longDescription": "Find where Roman observed a target, inspect calibrated pixels and compare filters. Skylog runs locally with uv and reuses verified products in your cache. The research skill helps you check the evidence behind each result.",
         "developerName": "Skylog contributors",
         "websiteURL": "https://github.com/whoynes/skylog-mcp",
         "category": "Productivity",
         "capabilities": ["Read", "Write"],
         "brandColor": "#087E75",
         "defaultPrompt": [
-          "Search Roman program 1054 for two WFI01 F146 exposures. Compare guide modes and exposure times. Leave the transfer queue unchanged.",
-          "Find a prior study in my Skylog ledger and tell me what evidence I need to repeat it. Leave downloads unqueued."
+          "Which Roman filters cover the center of the Whirlpool Galaxy? Show me one available preview and give me the observation ID.",
+          "Search Roman program 1054 for two WFI01 F146 exposures. Compare guide modes and exposure times using metadata only."
         ]
       }
     }

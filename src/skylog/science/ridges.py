@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from .measurements import LIMIT, MIN_MAJOR_PX
+from .measurements import DETECTOR_ANGLE, LIMIT, MIN_MAJOR_PX
 
 MAX_GROUPS = 12
 MAX_GAP = 39  # Three outer windows of the contrast filter, in grid pixels.
@@ -44,7 +44,7 @@ def _bridge(score, start, end, length):
 
 
 def _chains(score, xy, angles):
-    # Position angles increase east of north. Grid x increases west.
+    # Angles increase from +y toward -x (east of north on a sky grid).
     tangent = np.column_stack((-np.sin(angles), np.cos(angles)))
     delta = xy[None, :, :] - xy[:, None, :]
     distance = np.linalg.norm(delta, axis=2)
@@ -113,11 +113,13 @@ def group_ridges(score, candidates, scale, *, limit=MAX_GROUPS):
     A spiral arm can pass. A smooth arc with few peaks can fail. The input
     peak limit always applies, even when counting all groups with limit=None.
     """
+    angle = DETECTOR_ANGLE if scale is None else "pa_east_of_north_deg"
+    length_key = "length_px" if scale is None else "length_arcsec"
     peaks = []
     for peak in candidates[:LIMIT]:
         shape = peak["shape"]
         if (
-            shape.get("pa_east_of_north_deg") is not None
+            shape.get(angle) is not None
             and shape["axis_ratio"] <= MAX_MEMBER_RATIO
             and shape["major_sigma_px"] >= MIN_MAJOR_PX
         ):
@@ -126,7 +128,7 @@ def group_ridges(score, candidates, scale, *, limit=MAX_GROUPS):
         return []
     peaks.sort(key=lambda p: (p["x"], p["y"], p["id"]))
     xy = np.array([[p["x"], p["y"]] for p in peaks], dtype=float)
-    angles = np.deg2rad([p["shape"]["pa_east_of_north_deg"] for p in peaks])
+    angles = np.deg2rad([p["shape"][angle] for p in peaks])
     groups = []
     for indices, floor in _chains(score, xy, angles):
         bend = _bend(xy[indices])
@@ -138,13 +140,13 @@ def group_ridges(score, candidates, scale, *, limit=MAX_GROUPS):
         groups.append(
             {
                 "member_ids": [p["id"] for p in members],
-                "length_arcsec": length * scale,
+                length_key: length if scale is None else length * scale,
                 "turn_deg": turn,
                 "min_bridge_score": floor,
                 "flags": ["nearby_peak"] if close else [],
             }
         )
-    groups.sort(key=lambda g: -g["length_arcsec"])
+    groups.sort(key=lambda g: -g[length_key])
     return [
         {"id": f"R{i:03}", **group} for i, group in enumerate(groups[:limit], start=1)
     ]

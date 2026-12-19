@@ -1,4 +1,4 @@
-"""Exercise the distributed files without connecting to an archive or database."""
+"""Exercise the distributed files offline."""
 
 import json
 import runpy
@@ -30,9 +30,16 @@ def test_portable_package(tmp_path):
         server = json.loads(z.read("mcp.json"))["mcpServers"]["skylog"]
         assert server["type"] == "stdio"
         assert server["command"] == "uv"
-        assert "--locked" in server["args"]
-        assert server["args"][-3:] == ["scripts/local.py", "--desktop", "serve"]
-        assert z.read("scripts/local.py") == (ROOT / "scripts/local.py").read_bytes()
+        assert server["args"] == [
+            "run",
+            "--locked",
+            "--no-dev",
+            "--directory",
+            "${PLUGIN_ROOT}",
+            "skylog-mcp",
+        ]
+        assert server["cwd"] == "${PLUGIN_ROOT}"
+        assert not server.get("env")
         for path in (
             "SKILL.md",
             "agents/openai.yaml",
@@ -45,12 +52,14 @@ def test_portable_package(tmp_path):
         for name in (
             "LICENSE",
             "uv.lock",
-            "compose.yaml",
-            "scripts/check_local.py",
+            "src/skylog/discovery.py",
+            "src/skylog/local_cache.py",
+            "src/skylog/local_products.py",
+            "src/skylog/server.py",
+            "src/skylog/local_imaging.py",
             "src/skylog/science/imaging.py",
             "src/skylog/science_tools.py",
             "src/skylog/studies.py",
-            "src/skylog/migrations/003_research.sql",
             "src/skylog/upstream/wfi/LICENSE.txt",
             "src/skylog/upstream/jeff/LICENSE.txt",
         ):
@@ -64,6 +73,7 @@ def test_portable_package(tmp_path):
                     "research/",
                     "tests/",
                     ".venv/",
+                    "scripts/",
                     "src/skylog/scene/",
                     "src/skylog/training/",
                 )
@@ -82,15 +92,29 @@ def test_unexpected_file_cannot_enter_install(tmp_path):
     assert extra.read_text() == "private"
 
 
-def test_plugin_state_survives_install_location(monkeypatch, tmp_path):
-    monkeypatch.setenv("HOME", str(tmp_path))
-    local = runpy.run_path(str(ROOT / "scripts/local.py"))
-    home = local["state_dir"](True)
-    assert home == tmp_path / ".local/share/skylog/desktop"
-    assert local["state_dir"](False) == ROOT / ".skylog/quickstart"
-    secret = local["password"](home, True)
-    assert local["password"](home, True) == secret
-    assert local["password"](home, False) == secret
+def test_install_uses_only_local_marketplace(monkeypatch, tmp_path):
+    root = release_files(tmp_path)
+    old = root / "dist/skylog-local"
+    old.mkdir(parents=True)
+    (old / "old-script.py").write_text("keep")
+    script = runpy.run_path(str(root / "scripts/plugin.py"))
+    monkeypatch.setattr(
+        shutil, "which", lambda name: name if name in {"codex", "uv"} else None
+    )
+    monkeypatch.setattr(subprocess, "check_output", lambda cmd: "[]")
+    calls = []
+    monkeypatch.setattr(
+        subprocess, "run", lambda cmd, *, check: calls.append((cmd, check))
+    )
+    monkeypatch.setattr(sys, "argv", ["plugin.py", "install"])
+    script["main"]()
+    market = root / "dist/skylog-local-v3"
+    assert (market / "plugins/skylog/mcp.json").is_file()
+    assert (old / "old-script.py").read_text() == "keep"
+    assert calls == [
+        (["codex", "plugin", "marketplace", "add", str(market)], True),
+        (["codex", "plugin", "add", "skylog@skylog-local"], True),
+    ]
 
 
 def release_files(tmp_path):
@@ -105,9 +129,6 @@ def release_files(tmp_path):
         "pyproject.toml",
         "uv.lock",
         "LICENSE",
-        "compose.yaml",
-        "scripts/local.py",
-        "scripts/check_local.py",
         "scripts/plugin.py",
         *(ROOT / "plugin/files.txt").read_text().splitlines(),
     ]:
@@ -148,10 +169,11 @@ def test_source_zip_build_has_no_git_or_unlisted_files(tmp_path, monkeypatch):
         )
 
 
-def test_marketplace_server_loads_only_packaged_sources(tmp_path):
+def test_extracted_server_loads_only_packaged_sources(tmp_path):
     market = tmp_path / "local market"
-    PACKAGE(market)
-    plugin = market / "plugins/skylog"
+    plugin = tmp_path / "extracted plugin"
+    with ZipFile(PACKAGE(market)) as archive:
+        archive.extractall(plugin)
     subprocess.run(
         [
             sys.executable,
@@ -161,12 +183,17 @@ def test_marketplace_server_loads_only_packaged_sources(tmp_path):
             """import asyncio, os, sys
 from pathlib import Path
 sys.path.insert(0, str(Path("src").resolve()))
-os.environ["SKYLOG_STUDIES_DIR"] = str(Path("no-study-data").resolve())
-from skylog.server import build
-from skylog import science, study_cli
-assert Path(science.__file__).is_relative_to(Path.cwd())
-tools = asyncio.run(build("unused", "package").list_tools())
-assert {"science_status", "search_archive", "roman_cutout"} <= {t.name for t in tools}
+os.environ["SKYLOG_CACHE_DIR"] = str(Path("cache").resolve())
+os.environ.pop("SKYLOG_STUDIES_DIR", None)
+from skylog import server
+assert Path(server.__file__).is_relative_to(Path.cwd())
+tools = {t.name for t in asyncio.run(server.build().list_tools())}
+assert {"search_archive", "roman_cutout", "cache_status", "resolve_target"} <= tools
+assert len(tools) == 13
+os.environ["SKYLOG_STUDIES_DIR"] = str(Path("studies").resolve())
+enabled = {t.name for t in asyncio.run(server.build().list_tools())}
+assert tools < enabled and len(enabled - tools) == 7
+assert {"science_plan", "science_run", "science_status"} <= enabled - tools
 """,
         ],
         cwd=plugin,
@@ -198,9 +225,12 @@ def test_output_links_refused_before_writes(tmp_path):
 def test_duplicate_server_refused_before_install(monkeypatch):
     preflight = runpy.run_path(str(ROOT / "scripts/plugin.py"))["preflight"]
     monkeypatch.setattr(shutil, "which", lambda name: name)
-    server = {"name": "skylog", "enabled": True, "transport": {"args": ["serve"]}}
+    server = {"name": "skylog", "enabled": True, "transport": {"command": "skylog-mcp"}}
     monkeypatch.setattr(subprocess, "check_output", lambda cmd: json.dumps([server]))
-    with pytest.raises(ValueError, match="separate ledger"):
+    with pytest.raises(ValueError, match="standalone"):
         preflight()
-    server["transport"]["args"].insert(0, "--desktop")
+    server["transport"]["env"] = {"PLUGIN_ROOT": "/plugins/skylog"}
+    preflight()
+    server["enabled"] = False
+    del server["transport"]["env"]
     preflight()

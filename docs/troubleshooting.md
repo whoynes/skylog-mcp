@@ -1,19 +1,18 @@
 # Get Skylog working again
 
-Run commands in your original Skylog source folder. Use `uv run --locked --no-dev skylog status` for a standalone connection, or append `--desktop` for the Codex plugin. Status opens one local MCP session, checks the ledger and records a read audit event. It leaves the download queue untouched.
-
 | Symptom | What to do |
 | --- | --- |
-| The terminal cannot find uv or Docker | Follow the [installation guide](installation.md), reopen the terminal and start Docker. Check that `docker compose version` works. |
-| The command needs a source folder | Extract the complete source ZIP. Look for `pyproject.toml`, `scripts/`, `plugin/` and `compose.yaml` together. Use the documented `uv run` invocation there. |
-| The database is stopped | Repeat `uv run --locked --no-dev skylog setup`, adding `--desktop` for the plugin. Retry after Docker finishes starting. |
-| Setup reports incomplete settings | Restore the original pair of `id` and `password` files from the backup corresponding to your Docker volume. Keep the volume intact. |
-| Standalone setup succeeds but the assistant cannot connect | Reprint the settings with `uv run --locked --no-dev skylog connect`. Verify the absolute paths, check that the desktop client can find Docker and restart it. |
-| Docker works only in your terminal | Use the same local Docker context and Compose configuration in your assistant. Check any custom `DOCKER_CONFIG`, `DOCKER_CONTEXT` or `SKYLOG_STUDIES_DIR` settings. Keep secrets out of client configuration. |
-| Codex already has a Skylog connection | Keep it to retain access to its history. For an intentional switch, back up your data and disable the standalone entry before installing the plugin. |
-| Plugin installation stops partway through | Run `codex plugin --help` to verify CLI support. Inspect `codex plugin list --marketplace skylog-local`. Setup may have completed before registration. Check the desktop ledger separately. |
-| The marketplace contains unexpected files | Inspect the generated directory under `dist/`. Move the affected output aside before rebuilding. Never put private data or settings in that directory. |
-| The ledger looks empty | Check the original source folder and the desktop flag. Each standalone source folder gets its own ledger. The plugin uses a separate shared desktop ledger. |
-| Search works but no pixels appear | Check the staged catalog, detector file set and source labels. Set a 180-second tool timeout if available. See the [cutout example](bulge.md). |
+| No tools appear | Restart the client. Verify it can find `uv`, that the path in its [configuration](installation.md) is absolute, and that the source folder contains `pyproject.toml` and `uv.lock`. Allow extra startup time on first use. |
+| The terminal appears to wait | A stdio server waits for a client. Register the launch command in your MCP client and open a new session. |
+| The seven study tools are missing | Set `SKYLOG_STUDIES_DIR` to the same absolute path in the CLI and client server environment. Restart the server and check `science_status`. [Study settings](studies.md#ask-your-assistant) |
+| Two Skylog entries appear | Choose a single standalone or [plugin](plugin.md) connection. The plugin installer checks for an enabled standalone entry. |
+| Plugin packaging reports unexpected files | Inspect the generated marketplace under `dist/`. Move stale output aside before rebuilding. Keep credentials and local data out of that folder. |
+| A target name fails | Use an unambiguous identifier or pass both `ra` and `dec` in ICRS degrees. Check the returned center. |
+| No observations found | Check filter, radius, date and dataset category. Empty coverage differs from failed or incomplete archive queries. Try one filter and a smaller field. |
+| No pixels appear | Use a detector exposure with center coverage. A skycell, an unavailable product or a position outside the detector can fail. For a missing WCS, supply known detector pixels or verified labels. Allow up to 180 seconds for cold image requests. |
+| An image has black spots or magenta pixels | Magenta represents missing values in calibrated views. Dark pixels can also be real low values or detector defects. Inspect quality warnings and another visit. |
+| A transfer is refused | Ask for `cache_status`. Check the quota, free-space reserve and cache-only mode. A cold transfer must fit at its maximum size. See [cache controls](installation.md#control-downloads). |
+| The archive changed or a cached product fails verification | Inspect `check_updates` when available. Request an explicit refresh to replace the index. Save the original digest in your notes first. |
+| The assistant forgot an earlier search | Skylog caches products without keeping a search journal. Give the assistant your saved file sets, coordinates, filters and cuts. [Repeat a measurement](field-guide.md#repeat-a-measurement) |
 
-When reporting a problem, include the command and a short description of the failure. Omit your password, connection strings, local settings, database exports and private notes. [Security guidance](../SECURITY.md)
+When reporting a problem, share the Skylog version, client, tool name and the smallest public or synthetic example that reproduces it. Omit passwords, private paths, settings and research notes. [Security guidance](../SECURITY.md)

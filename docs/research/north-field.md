@@ -26,7 +26,7 @@ A useful follow-up would look for matching spectral lines at the different posit
 
 ## Find this field
 
-> Search Roman program 1061 for GRISM observations within 1 arcminute of ICRS RA 52.486665°, Dec −52.364095°. Group results by visit, compare aperture angles and show search IDs. Leave downloads unqueued.
+> Search Roman program 1061 for GRISM observations within 1 arcminute of ICRS RA 52.486665°, Dec −52.364095°. Group results by visit, compare aperture angles and show the file set names. Use metadata only.
 
 A grism spreads light into a spectrum. The search returns observation details. It takes a separate analysis to extract and identify lines.
 

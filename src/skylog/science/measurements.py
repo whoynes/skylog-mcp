@@ -6,6 +6,7 @@ THRESHOLD = 5.5
 LIMIT = 300
 MAX_AXIS_RATIO = 0.5
 MIN_MAJOR_PX = 1.5
+DETECTOR_ANGLE = "angle_from_y_toward_negative_x_deg"
 
 
 def _box_sum(array, radius):
@@ -54,8 +55,13 @@ def _aperture(plane, radius, scale):
     m = int(sky.sum())
     counts = {"aperture_pixels": n, "sky_pixels": m}
     if n < 29 or m < 50:
-        return counts | {"status": "insufficient_evidence", "flux_njy": None}
+        counts["status"] = "insufficient_evidence"
+        if scale is not None:
+            counts["flux_njy"] = None
+        return counts
     level = np.median(plane[sky])
+    if scale is None:
+        return counts | {"status": "ok", "background": float(level)}
     gain = 1e15 * np.deg2rad(scale / 3600) ** 2
     net = plane[inside] - level
     return counts | {
@@ -66,15 +72,14 @@ def _aperture(plane, radius, scale):
     }
 
 
-def _shape(stamps, bands, distance, dx, dy):
+def _shape(stamps, bands, distance, dx, dy, detector):
     """Local moment screen only. A blend or instrumental trail can pass it."""
     inner = distance < 5
     absent = {"status": "insufficient_evidence", "elongated": None}
-    if inner.sum() != 69 or any(b["flux_njy"] is None for b in bands.values()):
+    if inner.sum() != 69 or any(b["status"] != "ok" for b in bands.values()):
         return absent
-    light = sum(
-        stamp[inner] - bands[name]["sky_MJy_sr"] for name, stamp in stamps.items()
-    )
+    level = "background" if detector else "sky_MJy_sr"
+    light = sum(stamp[inner] - bands[name][level] for name, stamp in stamps.items())
     weight = np.maximum(0, light)
     if not np.isfinite(weight).all() or weight.sum() <= 0:
         return absent
@@ -92,7 +97,9 @@ def _shape(stamps, bands, distance, dx, dy):
         "axis_ratio": ratio,
         "major_sigma_px": major,
         "elongated": ratio <= MAX_AXIS_RATIO and major >= MIN_MAJOR_PX,
-        "pa_east_of_north_deg": angle if ratio < 0.9 else None,
+        (DETECTOR_ANGLE if detector else "pa_east_of_north_deg"): angle
+        if ratio < 0.9
+        else None,
     }
 
 
@@ -107,28 +114,32 @@ def _candidate(x, y, score, grid, planes, scale):
     distance = np.hypot(yy - y, xx - x)
     stamps = {band: plane[row, col].astype(float) for band, plane in planes.items()}
     bands = {band: _aperture(stamp, distance, scale) for band, stamp in stamps.items()}
-    shape = _shape(stamps, bands, distance, xx - x, yy - y)
+    shape = _shape(stamps, bands, distance, xx - x, yy - y, grid is None)
     flags = []
-    if any(b["flux_njy"] is None for b in bands.values()):
+    if any(b["status"] != "ok" for b in bands.values()):
         flags.append("incomplete_aperture")
     if shape["elongated"] is None:
         flags.append("shape_unavailable")
     if shape["elongated"]:
         flags.append("elongated_candidate")
-    ra, dec = grid.all_pix2world([[x, y]], 0)[0]
-    return {
+    candidate = {
         "x": int(x),
         "y": int(y),
-        "ra_deg": float(ra),
-        "dec_deg": float(dec),
         "score": float(score[y, x]),
         "bands": bands,
         "shape": shape,
         "flags": flags,
     }
+    if grid is not None:
+        ra, dec = grid.all_pix2world([[x, y]], 0)[0]
+        candidate.update(ra_deg=float(ra), dec_deg=float(dec))
+    return candidate
 
 
 def measure(planes, valid, grid, scale):
+    """Omit both grid and scale (None) for native detector morphology only."""
+    if (grid is None) != (scale is None):
+        raise ValueError("Supply both sky grid and scale, or neither")
     score, reason = _contrast(planes.values(), valid)
     y, x = _peaks(score)
     order = np.argsort(-score[y, x], kind="stable")

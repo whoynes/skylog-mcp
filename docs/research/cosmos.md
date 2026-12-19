@@ -25,6 +25,6 @@ We stopped the mass calculation. **No mass or upper limit follows from this exer
 
 ## Find this field
 
-> Compare Roman F062 and F158 detector coverage for program 1049 within 6.36 arcminutes of ICRS RA 150.092250°, Dec +2.392956°. Use survey_region and show the search IDs. Leave downloads unqueued.
+> Compare Roman F062 and F158 detector coverage for program 1049 within 6.36 arcminutes of ICRS RA 150.092250°, Dec +2.392956°. Use survey_region and show center file sets and any gaps. Use metadata only.
 
 Try explaining why the footprint alone can't answer the question. [Group catalog fields at IRSA](https://irsa.ipac.caltech.edu/data/COSMOS/gator_docs/cosmos_xgroups_colDescriptions.html) · [Data credits](credits.md)

@@ -4,12 +4,13 @@ import asyncio
 import base64
 import hashlib
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from test_protocol import call, client
+from test_local_protocol import call, client
 
-from skylog import science, studies, study_cli
+from skylog import cli, science, studies
 
 
 @pytest.fixture
@@ -107,12 +108,22 @@ def test_corruption(field, name):
         studies.artifact(root, run, "observed")
 
 
+def test_study_root_default_and_absolute_override(tmp_path, monkeypatch):
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    monkeypatch.delenv("SKYLOG_STUDIES_DIR", raising=False)
+    assert studies.configured_root() == tmp_path / ".local/share/skylog/studies"
+    monkeypatch.setenv("SKYLOG_STUDIES_DIR", "relative/path")
+    with pytest.raises(studies.StudyError, match="must be absolute"):
+        studies.configured_root()
+    monkeypatch.setenv("SKYLOG_STUDIES_DIR", str(tmp_path / "custom"))
+    assert studies.configured_root() == tmp_path / "custom"
+
+
 def test_offline_cli(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("SKYLOG_STUDIES_DIR", str(tmp_path / "studies"))
-    monkeypatch.delenv("SKYLOG_DATABASE_URL", raising=False)
 
     def run(*args):
-        study_cli.main(args)
+        cli.main(["science", *args])
         return json.loads(capsys.readouterr().out)
 
     item = run("demo")
@@ -141,15 +152,14 @@ def test_offline_cli(tmp_path, monkeypatch, capsys):
     assert run("demo")["run_id"] == item["run_id"]
 
 
-def test_curve_behind_mcp(conn, tmp_path):
+def test_curve_behind_mcp(tmp_path):
     root = tmp_path / "local"
-    schema = conn.execute("SHOW search_path").fetchone()[0]
     images = science.arc_demo(tmp_path / "arc")
     plan = studies.register(root, "arc", images, science.ARC_REQUEST)
     run = plan["plan_sha256"]
 
     async def exercise():
-        async with client("viewer", schema, tmp_path, studies=root) as session:
+        async with client(tmp_path, cached=True, studies=root) as session:
             await call(session, "science_run", dataset_id="arc", plan_sha256=run)
             status = await call(session, "science_status", run_id=run)
             assert status["ridge_screened"] and status["synthetic"]
@@ -197,12 +207,11 @@ def test_curve_behind_mcp(conn, tmp_path):
     asyncio.run(exercise())
 
 
-def test_science_over_stdio(conn, field, tmp_path):
+def test_science_over_stdio(field, tmp_path):
     root, run = field
-    schema = conn.execute("SHOW search_path").fetchone()[0]
 
     async def exercise():
-        async with client("begin", schema, tmp_path, studies=root) as session:
+        async with client(tmp_path, cached=True, studies=root) as session:
             tools = {tool.name for tool in (await session.list_tools()).tools}
             assert {
                 "science_plan",
@@ -220,19 +229,18 @@ def test_science_over_stdio(conn, field, tmp_path):
             params = {"dataset_id": "field", "plan_sha256": run}
             result = await call(session, "science_run", **params)
             assert result["synthetic"] and result["run_id"] == run
-            await call(session, "write_ledger", run_id=run, note="Demo check")
             for guide in ["imaging", "investigations"]:
                 page = await session.read_resource(
                     "skill://skylog-research/references/" + guide + ".md"
                 )
                 assert "science_status" in page.contents[0].text
-        async with client("resume", schema, tmp_path, studies=root) as session:
-            notes = (await call(session, "read_ledger", keyword="Demo check"))["notes"]
+        async with client(tmp_path, cached=True, studies=root) as session:
+            assert run in (await call(session, "science_status"))["runs"]
+            status = await call(session, "science_status", run_id=run)
             assert (
-                "synthetic" in notes[0]["note"]
-                and result["record_sha256"] in notes[0]["note"]
+                status["synthetic"]
+                and status["record_sha256"] == result["record_sha256"]
             )
-            assert run in notes[0]["note"]
             assert (await call(session, "science_run", **params))["reused"]
             rows = await call(session, "science_candidates", run_id=run, limit=2)
             assert rows["total"] == 3 and len(rows["candidates"]) == 2
@@ -309,11 +317,9 @@ def test_science_over_stdio(conn, field, tmp_path):
                 ("science_candidates", {"run_id": run, "limit": True}),
                 ("science_artifact", {"run_id": run, "artifact_id": "../foo"}),
                 ("science_plan", {"dataset_id": "../private"}),
-                ("write_ledger", {"run_id": "x", "note": "do not store"}),
+                ("science_plan", {"dataset_id": "field", "path": "other.fits"}),
             ]:
                 failure = await session.call_tool(tool, args)
                 assert failure.isError and str(tmp_path) not in str(failure.content)
 
     asyncio.run(exercise())
-    assert conn.execute("SELECT count(*) FROM research_notes").fetchone() == (1,)
-    assert conn.execute("SELECT count(*) FROM retrieval_requests").fetchone() == (0,)

@@ -1,12 +1,17 @@
 # Explore a local sky field
 
-Try the three-filter example before using your own images. From the Skylog checkout run
+This guide covers **registered FITS studies**. For a first look at a public Roman exposure, use [the detector cutout walkthrough](../bulge.md). That workflow uses native detector pixels. The FITS workflow below aligns calibrated images on a common grid.
+
+Try the three-filter example before using your own images. From the Skylog checkout in a macOS or Linux terminal, run
 
 ```sh
+export SKYLOG_STUDIES_DIR="$HOME/.local/share/skylog/studies"
 uv run --locked --no-dev skylog science demo
 ```
 
-Once dependencies are installed, the analysis works offline without an assistant or database. The command returns a run ID and output directory. Use `--desktop` after `demo` for the desktop plugin's study directory.
+Once dependencies are installed, the analysis works offline without an assistant. The command returns a run ID and output directory. Keep the same folder set for every `skylog science` command.
+
+To enable the seven optional `science_*` tools, set `SKYLOG_STUDIES_DIR` to that same absolute path in your standalone MCP client's server environment, then restart the server. Check `science_status` for `synthetic-demo`. See [the connection example](../studies.md#ask-your-assistant) for settings and sharing limits.
 
 The **synthetic** field contains two round spots and one long oval. The three filters start slightly offset from one another. Skylog aligns them and should return three peaks with one `elongated_candidate`. The oval illustrates why an arc-like appearance alone cannot establish a gravitational lens. The example contains no gravitational lens.
 
@@ -56,7 +61,7 @@ An open path must span at least 12 pixels and depart from its endpoint chord by 
 
 ## Interpret the previews
 
-Use the unmarked view first. Then set `markers` to `peaks`, `ridges` or `both`. A white outline indicates focus. Scales and orientation appear on marked previews at least 128 pixels across. `zoom` accepts integers 1–8. Skylog keeps group ends in frame, so a large group may reduce the requested zoom. Upscaling repeats pixels. Read the delivered angular width in `preview.width_arcsec`.
+Use `science_artifact` with `artifact_id="observed"` for the unmarked view first. Then set `markers` to `peaks`, `ridges` or `both`. A white outline indicates focus. Scales and orientation appear on marked previews at least 128 pixels across. `zoom` accepts integers 1–8. Skylog keeps group ends in frame, so a large group may reduce the requested zoom. Upscaling repeats pixels. Read the delivered angular width in `preview.width_arcsec`.
 
 The optional `roman_rgb` preview requires complete common coverage and F062, F106, F158 and F213. It uses [Figure 1’s channel assignment](https://arxiv.org/html/2612.25143v1#S2.F1) and a Skylog display stretch. After subtracting the field median of each band, the red, green and blue planes are F213, F158 and F062 + F106. Each is smoothed with a five-sample Gaussian per axis (σ = 0.65 pixel), clipped below zero, multiplied by 6.5, 6.3 and 9 respectively, and displayed with an inverse hyperbolic sine stretch. These choices affect display alone.
 

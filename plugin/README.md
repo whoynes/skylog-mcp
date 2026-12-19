@@ -1,8 +1,10 @@
 # Skylog for Codex
 
-Explore public Nancy Grace Roman Space Telescope observations through a local MCP server. Ask your assistant to compare two WFI exposures or look up a previous note. Scientific interpretations require independent checks.
+Explore public observations from the Nancy Grace Roman Space Telescope. The plugin pairs Skylog's local MCP server with a research skill. Ask your assistant to find a target, check which filters cover it and show a preview.
 
-This bundle includes Skylog's server, research skill and dependency lock. The local Codex installation uses uv and Docker Compose v2. Keep your desktop ledger settings and Docker volume together. The desktop ledger is separate from the standalone installation.
+Codex starts the server with uv. Skylog keeps verified products in a private local cache and returns the source information you need to save with your findings. Ask your assistant to save research notes in your own workspace.
+
+Skylog is independent of NASA and STScI. A shape flagged by the software is a candidate that needs independent verification.
 
 [Installation and removal](https://github.com/whoynes/skylog-mcp/blob/main/docs/plugin.md) · [Privacy and security](https://github.com/whoynes/skylog-mcp/blob/main/SECURITY.md)
 

@@ -1,26 +1,39 @@
 # How Skylog fits together
 
-The local Codex plugin packages the same stdio MCP server, connection settings and research skill as a standalone installation. It keeps its own private database and storage. Only a configured operator can share state between installations.
+An MCP client launches `skylog-mcp`, a local Python process, over stdio. The [13 Roman tools](../README.md#tools) search public observations and inspect selected products. The Codex plugin packages the same server with the [research skill](../src/skylog/skills/skylog-research/SKILL.md). The assistant can use other connected tools for external catalog checks and research notes.
 
-| Task | Owner | Persistence |
-| --- | --- | --- |
-| Observation search, footprints and telemetry | Python MCP tools in `server.py` and `research.py` | PostgreSQL search events and audit records |
-| Catalog transfers | Operator-triggered Python worker or optional Rust worker | Existing staged job format and bounded catalog cache |
-| Catalog queries | DuckDB over verified files | Samples and counts returned to the caller |
-| Detector cutouts | Direct bounded archive reads | Last science plane in process memory |
-| Image measurements | `skylog.science` in the CLI or local MCP process | Operator-approved files, plans, derived records and images |
-| Scientific handoff | Explicit `write_ledger` action | Append-only PostgreSQL notes with optional run and search citations |
+```mermaid
+flowchart TD
+    A["Assistant and optional research skill"] -->|stdio| B["Skylog MCP"]
+    B --> C["Resolve names and search Roman WFI"]
+    C --> D["STScI resolver and MAST metadata"]
+    B --> E["Verify or fetch a public product"]
+    E -->|cache miss or explicit refresh| F["MAST manifest and product service"]
+    E --> G["Shared local cache with SHA-256 checks"]
+    G --> H["DuckDB in memory for catalog selections and matches"]
+    G --> I["Pillow for previews, ASDF and GWCS for native detector views"]
+    H --> A
+    I --> A
+    B -. optional .-> J["Registered FITS studies"]
+```
 
-## Local FITS provider
+## Roman observations
 
-Managed setup configures a study root. A manually configured database server retains the original 14 tools unless `SKYLOG_STUDIES_DIR` selects a directory. Seven additional tools expose local inspections and post-run position checks. The CLI's standalone imaging commands run without PostgreSQL. MCP calls use the existing audited database wrapper. Tool stdout is reserved for MCP.
+| Responsibility | Implementation and boundaries |
+| --- | --- |
+| Tool schemas and client errors | [Server](../src/skylog/server.py) rejects unknown arguments. Responses include data and safe errors. Stdout is reserved for MCP. |
+| Discovery | [Discovery](../src/skylog/discovery.py) resolves individual names and uses [Roman search](../src/skylog/roman.py). Visit start and product creation dates have separate meanings. A failed query leaves coverage unknown. |
+| Transfer and reuse | [Cache](../src/skylog/local_cache.py) serializes writers with an OS file lock. A transfer validates the product before publishing its digest and then its index atomically. Each read verifies the digest. |
+| Catalogs and previews | [Product tools](../src/skylog/local_products.py) select public manifest entries. DuckDB runs fixed, bounded queries in memory. |
+| Calibrated images | [Range reader](../src/skylog/cutout.py) checks exact ranges and block integrity. [Detector analysis](../src/skylog/local_imaging.py) uses native pixels and checks coordinate round trips. It retains no full ASDF file or quality mask. |
+| Method | [Skill and prompt](../src/skylog/research.py) guide the assistant through limitations, alternative explanations and evidence to save. The user chooses where to keep notes. |
 
-The operator registers vetted local files and a fixed crop. The MCP client has no API for specifying files, remote URLs, arbitrary crops or executable methods. It can request an analysis within a registered plan. Products live in a private directory named by the SHA-256 digest of the plan. Reuse checks the plan, record and artifact hashes. The directory rename publishes a complete run locally. If a client call fails after that rename, retrying the identical plan can retrieve the result. Local filesystem output and the database audit are separate operations.
+### One or many agents
 
-`skylog.dataset/1` carries the input snapshot and optional parent. `skylog.study/1` summarizes execution and links to the `skylog.imaging/1` measurements. A parent ID describes provenance, and a new registration leaves its parent intact. A completed run may have status `partial` or `insufficient_evidence`. See [local studies](studies.md) for storage, quotas and examples.
+Trusted local processes can share a private cache. A product download holds the cache lock until it finishes. Other clients wait and check again before downloading. A refresh can leave older files in place so active readers can finish. The cache keeps no search history and never evicts products automatically. For separate projects, set different [cache directories](installation.md#control-downloads).
 
-## Deployment choices
+## Optional FITS studies
 
-The managed MCP retains PostgreSQL 17. Its concurrent workers, transactional audit entries, triggers and shared notes would require a separate implementation and migration plan for an embedded database. Offline inspection and the local image CLI already work without a database. They offer a lightweight entry point while preserving existing histories.
+Set an absolute `SKYLOG_STUDIES_DIR` on the server to enable seven [study tools](studies.md). Register trusted files and a fixed crop with `skylog science` in the same directory. Clients use dataset IDs, plan digests and run IDs. They cannot choose filesystem paths or execute arbitrary analysis code.
 
-The [public gallery](research/README.md) contains curated exports with references. Private caches, experimental training datasets, historical model fits and personal run records are outside the distribution. There is no automatic import of an existing investigation. To continue a historical case, register a reviewed set of supported inputs, check the results and cite the original study in an explicit note. Back up both PostgreSQL and the matching local files. See [operations](operations.md) and [security](../SECURITY.md).
+[Study storage](../src/skylog/studies.py) publishes outputs by directory rename and verifies them on reuse. The formats `skylog.dataset/1`, `skylog.study/1` and `skylog.imaging/1` preserve the input, run and measurement records. [Security and data handling](../SECURITY.md)

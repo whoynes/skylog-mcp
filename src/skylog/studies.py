@@ -436,15 +436,10 @@ def compare(root, run_id, references, radius):
     }
 
 
-def configured_root(desktop=False):
+def configured_root():
     override = os.getenv("SKYLOG_STUDIES_DIR")
     if override:
         path = Path(override)
         _require(path.is_absolute(), "SKYLOG_STUDIES_DIR must be absolute")
         return path
-    if desktop:
-        return Path.home() / ".local/share/skylog/desktop/studies"
-    module = Path(__file__).resolve()
-    if module.parent.parent.name == "src":
-        return module.parents[2] / ".skylog/quickstart/studies"
     return Path.home() / ".local/share/skylog/studies"

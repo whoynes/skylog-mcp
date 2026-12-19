@@ -27,8 +27,8 @@ Search first for comparable visits where the second frame moves more. Match fiel
 
 ## Reproduce
 
-1. Follow the repository setup with SKYLOG_CACHE_DIR pointing at the repository's .skylog directory. Search program 1054 WFI01 F146, request the two fileSetName values in [pointing.json](pointing.json) and stage both with the worker. Check the returned SHA-256 values against the manifest.
-2. Call roman_filter for the first exposure, measure_motion for each and compare_catalogs in exposure order. See [recorded MCP output](mcp-results.json) for the exact inputs, file reviews and results.
+1. Ask Skylog to run `query_data` for each `fileSetName` in [pointing.json](pointing.json) with `limit=1`. Both full catalogs are cached locally, up to 32 MiB each. Use the same `SKYLOG_CACHE_DIR` for the server and scripts. The analysis scripts check the pinned SHA-256 values before using the files. If the public data have changed, stop and review the new inputs separately.
+2. Consult the [historical MCP results](mcp-results.json) for the original instrument checks and detector comparisons. The historical tool names describe the initial investigation. The scripts below reproduce the catalog and telemetry analyses independently.
 3. From the repository root run the commands below. Acquisition contacts MAST for metadata, telemetry and byte ranges. It reuses local cached responses. Review changes to the recorded sample before drawing conclusions.
 
 ```sh
@@ -38,4 +38,4 @@ uv run python research/h001/replication.py
 uv run python research/h001/motion.py
 ```
 
-For future replications, share immutable inputs, keep the initial interpretation blind, then append a ledger note with the earlier note ID, revisions, evidence against the hypothesis and the next discriminating search. Use independent visits as the unit of replication. Simultaneous detectors share a motion event.
+For future replications, share immutable inputs, keep the initial interpretation blind, then record the input hashes, revisions, contrary evidence and next discriminating search in your own notebook. Use independent visits as the unit of replication. Simultaneous detectors share a motion event.

@@ -4,8 +4,19 @@ import math
 import re
 from datetime import date
 
+from astropy.coordinates import SkyCoord
+from astropy.table import Table
+from astroquery.mast import MastMissionsClass
+from requests.adapters import HTTPAdapter
+
+ENDPOINT = "https://mast.stsci.edu/search/roman_wfi/api/v0.1/retrieve_product"
+_COLUMNS_URL = "https://mast.stsci.edu/search/util/api/v0.1/column_list"
+
 COLUMNS = (
     "fileSetName",
+    "dataset_category",
+    "filedate",
+    "data_release_id",
     "detector",
     "productLevel",
     "optical_element",
@@ -29,6 +40,44 @@ COLUMNS = (
     "calibration_software_version",
     "crds_context",
 )
+
+
+class _TimeoutAdapter(HTTPAdapter):
+    """Astroquery's MAST transport checks elapsed time only after a POST returns."""
+
+    def __init__(self, read_timeout):
+        super().__init__()
+        self.read_timeout = read_timeout
+
+    def send(self, request, **kwargs):
+        if kwargs.get("timeout") is None:
+            kwargs["timeout"] = (5, self.read_timeout)
+        return super().send(request, **kwargs)
+
+
+class RomanArchive(MastMissionsClass):
+    """Apply finite connect and read timeouts to this Roman session only."""
+
+    def __init__(self, *, read_timeout=30):
+        super().__init__(mission="roman_wfi")
+        self._session.mount("https://", _TimeoutAdapter(read_timeout))
+        self._session.max_redirects = 0
+
+    def get_column_list(self):
+        # Astroquery 0.4.12 bypasses the mission session for this separate GET.
+        if self.mission not in self.columns:
+            response = self._session.get(
+                _COLUMNS_URL, params={"mission": self.mission}, timeout=(5, 30)
+            )
+            response.raise_for_status()
+            self.columns[self.mission] = Table(
+                rows=[
+                    (row["column_name"], row["qual_type"], row["description"])
+                    for row in response.json()
+                ],
+                names=("name", "data_type", "description"),
+            )
+        return self.columns[self.mission]
 
 
 def criteria(
@@ -94,9 +143,11 @@ def criteria(
 
 def search(params, *, client=None):
     if client is None:
-        from astroquery.mast import MastMissions
-
-        client = MastMissions(mission="roman_wfi")
+        # Descending date sorts across a program can take over 30 s at MAST.
+        client = RomanArchive(read_timeout=75 if params.get("sort_desc") else 30)
+    if "coordinates" in params:
+        position = SkyCoord(params["coordinates"], unit="deg", frame="icrs")
+        params = {**params, "coordinates": position}
     table = client.query_criteria(select_cols=list(COLUMNS), **params)
     # MAST also returns ArchiveFileID and s_region. Astropy may mask nulls.
     results = []
@@ -114,7 +165,53 @@ def search(params, *, client=None):
             result[name] = value
         if not result.get("fileSetName"):
             raise ValueError("MAST returned a row without a fileSetName.")
-        if params["dataset_category"] == "skycell":
-            result["dataset_category"] = "skycell"
+        if params.get("dataset_category") == "skycell":
+            result.setdefault("dataset_category", "skycell")
         results.append(result)
     return results
+
+
+def collect_band(search_page, band, *, page_size, max_rows, **criteria_args):
+    """Read bounded pages for one imaging band, independent of any storage model."""
+    seen = {}
+    offset = duplicates = 0
+    problems = set()
+    while offset <= max_rows:
+        # Probe for one more row when the last allowed page is exactly full.
+        limit = min(page_size, max_rows - offset) or 1
+        params = criteria(
+            optical_element=band, limit=limit, offset=offset, **criteria_args
+        )
+        rows = search_page(params)
+        if len(rows) > limit:
+            raise ValueError("Archive page exceeded requested size")
+        if offset == max_rows:
+            if rows:
+                problems.add("page_limit")
+            break
+        previous_count = len(seen)
+        for row in rows:
+            name = row["fileSetName"]
+            if (
+                not isinstance(name, str)
+                or len(name) > 512
+                or not name.strip()
+                or name != name.strip()
+                or row.get("optical_element") != band
+                or row.get("dataset_category", "detector")
+                != criteria_args["dataset_category"]
+            ):
+                raise ValueError("Unexpected archive identity or filter")
+            if name in seen:
+                duplicates += 1
+                if row.get("s_region") != seen[name].get("s_region"):
+                    problems.add("conflicting_footprints")
+                continue
+            seen[name] = row
+        if rows and len(seen) == previous_count:
+            problems.add("repeated_page")
+            break
+        if len(rows) < limit:
+            break
+        offset += limit
+    return list(seen.values()), duplicates, sorted(problems)
