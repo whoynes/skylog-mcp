@@ -23,7 +23,7 @@ Use synthetic inputs and temporary cache and study directories for automated tes
 | MCP contracts | [server](src/skylog/server.py), [stdio tests](tests/test_local_protocol.py) |
 | Archive and products | [discovery](src/skylog/discovery.py), [cache](src/skylog/local_cache.py), [Roman metadata](src/skylog/roman.py) |
 | Catalogs and pixels | [catalogs](src/skylog/local_products.py), [detector images](src/skylog/local_imaging.py) |
-| Reproducible studies | [Local FITS studies](docs/studies.md), [research skill](src/skylog/skills/skylog-research/SKILL.md) |
+| Reproducible studies | [Local FITS studies](docs/studies.md), [research skill](src/skylog/plugin/skills/skylog-research/SKILL.md) |
 | Third-party sources | [Revisions, checksums and licenses](src/skylog/upstream/NOTICE.md) |
 
 Keep MCP inputs bounded. Preserve existing tool names and return shapes. For a new download, document the host, byte limit, cache lifetime and behavior on partial failure. See [security](SECURITY.md).
@@ -53,8 +53,14 @@ Build from a clean checkout and check the packaged runtime against the inventory
 ```sh
 uv build
 uv run --locked python scripts/check_release.py
-uv run --locked python scripts/check_standalone.py dist/skylog_mcp-0.3.0-py3-none-any.whl
+uv run --locked python scripts/check_standalone.py dist/skylog_mcp-0.3.1-py3-none-any.whl
 uv run --locked --no-dev skylog plugin build
 ```
 
 Review the wheel, source archive and plugin ZIP for private data and unexpected files. Update the inventory for each public runtime file. Keep the package, plugin, citation and lockfile versions consistent. Verify the [offline demo](docs/studies.md), standalone wheel and plugin packaging from an extracted source ZIP. Do not run an install against someone else's Codex profile.
+
+### Client packages
+
+Run `uv run --locked python scripts/check_standalone.py dist/*.zip dist/*.mcpb` on freshly built packages. For a native smoke test use isolated Codex and Claude profiles. Check each plugin lists one skill and one server, Claude reports a connection, and the installed command returns the 13 default tools. Confirm a source install refuses to overwrite an active marketplace installation.
+
+The Git catalogs under `.agents/plugins/` and `.claude-plugin/` both point to `src/skylog/plugin/`. Keep the plugin directory limited to public metadata, the skill and its references. For a new version, commit and verify the runtime first. Pin that full commit ID in `src/skylog/plugin/mcp.json`, align the marketplace versions, and keep the referenced commit reachable when merging. The Git route uses uvx. The source build uses `plugin/mcp.json` with the local lockfile.

@@ -24,7 +24,7 @@ Skylog stretches the display to show faint detail. Magenta marks missing or nonf
 
 `compare_epochs` shows native detector grids. Pointing, orientation and resolution can differ. A brightness difference by eye needs calibration and image registration before interpreting it as variability.
 
-For a possible counterpart, ask your assistant to check identifiers, sky position and positional uncertainty in independent catalogs. The [investigation guide](../src/skylog/skills/skylog-research/references/investigations.md) covers SIMBAD, NED, Gaia, published catalogs and literature searches through other tools. A missing catalog match alone cannot establish novelty.
+For a possible counterpart, ask your assistant to check identifiers, sky position and positional uncertainty in independent catalogs. The [investigation guide](../src/skylog/plugin/skills/skylog-research/references/investigations.md) covers SIMBAD, NED, Gaia, published catalogs and literature searches through other tools. A missing catalog match alone cannot establish novelty.
 
 ## Repeat a measurement
 
@@ -36,7 +36,7 @@ For a possible counterpart, ask your assistant to check identifiers, sky positio
 
 > Repeat this Skylog query using the same file set and selection. Change only the sample limit to 20. Verify the input checksum and selection before comparing counts. Report differences or missing evidence.
 
-A larger sample leaves the full count unchanged. The [automated replay](../tests/test_research_guide.py) uses a synthetic catalog with 25 of 30 rows inside the cone. See the [catalog counting guide](../src/skylog/skills/skylog-research/references/catalog-counts.md) for a worked query.
+A larger sample leaves the full count unchanged. The [automated replay](../tests/test_research_guide.py) uses a synthetic catalog with 25 of 30 rows inside the cone. See the [catalog counting guide](../src/skylog/plugin/skills/skylog-research/references/catalog-counts.md) for a worked query.
 
 For a cross-filter comparison, `match_catalogs` uses the full catalogs independently of earlier selections. Ask for ambiguous and unmatched detections in each direction. Vary the matching radius in **arcseconds** and check overlap, depth and crowding.
 
@@ -69,7 +69,7 @@ A narrow crop still needs the detector science plane. Two exposures can cost twi
 
 ## Use the research skill
 
-The [Codex plugin](plugin.md) includes [`$skylog-research`](../src/skylog/skills/skylog-research/SKILL.md). Codex can also discover it through `.agents/skills` in a trusted checkout. Other MCP clients can request the `investigate` prompt or read `skill://skylog-research/SKILL.md`.
+The [plugins](plugin.md) include [the research skill](../src/skylog/plugin/skills/skylog-research/SKILL.md). Invoke `$skylog-research` in Codex or `/skylog:skylog-research` in Claude Code. Trusted checkouts link the same skill under `.agents/skills` and `.claude/skills`. Other MCP clients can request the `investigate` prompt or read `skill://skylog-research/SKILL.md`.
 
 If your assistant has a separate catalog MCP, try combining the two.
 

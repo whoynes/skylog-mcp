@@ -1,27 +1,52 @@
-"""Check a built wheel in an isolated uvx process. No archive or database access."""
+"""Launch trusted Skylog builds over stdio without registering a client."""
 
 import argparse
 import asyncio
+import json
 import os
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from zipfile import ZipFile
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 
-async def check(wheel, directory):
-    # Same entry point as standalone client configuration. Select the CI
-    # interpreter so each matrix job exercises its own Python version.
+def launch(artifact, directory):
+    if artifact.suffix == ".whl":
+        return "uvx", [
+            "--python",
+            sys.executable,
+            "--from",
+            str(artifact),
+            "skylog-mcp",
+        ]
+    root = Path(directory, "installed package")
+    with ZipFile(artifact) as bundle:
+        bundle.extractall(root)
+        if artifact.suffix == ".mcpb":
+            server = json.loads(bundle.read("manifest.json"))["server"]["mcp_config"]
+            placeholder = "${__dirname}"
+        else:
+            server = json.loads(bundle.read("mcp.json"))["mcpServers"]["skylog"]
+            placeholder = "${PLUGIN_ROOT}"
+    return server["command"], [
+        arg.replace(placeholder, str(root)) for arg in server["args"]
+    ]
+
+
+async def check(artifact, directory):
+    command, args = launch(artifact, directory)
     params = StdioServerParameters(
-        command="uvx",
-        args=["--python", sys.executable, "--from", str(wheel), "skylog-mcp"],
+        command=command,
+        args=args,
         cwd=directory,
         env={
             "SKYLOG_CACHE_ONLY": "1",
-            "SKYLOG_CACHE_DIR": directory,
+            "SKYLOG_CACHE_DIR": str(Path(directory, "products")),
             "SKYLOG_STUDIES_DIR": "",
+            "UV_PYTHON": sys.executable,
             **{
                 k: os.environ[k]
                 for k in ("UV_CACHE_DIR", "UV_OFFLINE")
@@ -32,7 +57,11 @@ async def check(wheel, directory):
     async with stdio_client(params) as streams, ClientSession(*streams) as session:
         hello = await session.initialize()
         assert hello.serverInfo.name == "skylog"
-        assert wheel.name.startswith(f"skylog_mcp-{hello.serverInfo.version}-")
+        version = hello.serverInfo.version
+        if artifact.suffix == ".whl":
+            assert artifact.name.startswith(f"skylog_mcp-{version}-")
+        else:
+            assert artifact.stem == f"skylog-{version}"
         names = {t.name for t in (await session.list_tools()).tools}
         assert len(names) == 13 and {"compare_epochs", "preview_observation"} <= names
         status = await session.call_tool("cache_status", {})
@@ -59,8 +88,8 @@ async def check(wheel, directory):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("wheel", type=Path)
+    parser.add_argument("artifacts", type=Path, nargs="+")
     args = parser.parse_args()
-    wheel = args.wheel.resolve(strict=True)
-    with TemporaryDirectory() as directory:
-        asyncio.run(check(wheel, directory))
+    for artifact in args.artifacts:
+        with TemporaryDirectory() as directory:
+            asyncio.run(check(artifact.resolve(strict=True), directory))

@@ -23,4 +23,4 @@ Use this checklist to repeat a measurement with [Skylog](../README.md#tools). Ke
 - [ ] Report the strongest competing explanation, contrary evidence, missing controls and next test. Distinguish an analysis of the same observations from an independent observation. [Scientific limits](limitations.md)
 - [ ] Give a fresh session the query, IDs, hashes and selection. [Replay a count](field-guide.md#repeat-a-measurement), check the same pixels and explain any differences. Keep the earlier record if inputs or conclusions change.
 
-[Independent numerical checks](science-checks.md) · [Research skill](../src/skylog/skills/skylog-research/SKILL.md)
+[Independent numerical checks](science-checks.md) · [Research skill](../src/skylog/plugin/skills/skylog-research/SKILL.md)

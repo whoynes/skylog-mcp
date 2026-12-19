@@ -1,6 +1,6 @@
 # How Skylog fits together
 
-An MCP client launches `skylog-mcp`, a local Python process, over stdio. The [13 Roman tools](../README.md#tools) search public observations and inspect selected products. The Codex plugin packages the same server with the [research skill](../src/skylog/skills/skylog-research/SKILL.md). The assistant can use other connected tools for external catalog checks and research notes.
+An MCP client launches `skylog-mcp`, a local Python process, over stdio. The [13 Roman tools](../README.md#tools) search public observations and inspect selected products. The Codex and Claude Code source installers package the same server with the [research skill](../src/skylog/plugin/skills/skylog-research/SKILL.md). The assistant can use other connected tools for external catalog checks and research notes.
 
 ```mermaid
 flowchart TD

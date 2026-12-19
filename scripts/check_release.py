@@ -12,7 +12,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE_ONLY = re.compile(
     r"\.gitignore|PKG-INFO|LICENSE|CITATION\.cff|uv\.lock|pyproject\.toml"
     r"|(?:CHANGELOG|CONTRIBUTING|README|SECURITY)\.md"
-    r"|plugin/(?:README\.md|files\.txt|(?:marketplace|mcp|plugin)\.json)"
+    r"|plugin/(?:files\.txt|(?:marketplace|mcp|desktop)\.json)"
+    r"|src/skylog/plugin/(?:README\.md|(?:mcp|plugin)\.json)"
     r"|docs/(?:[\w-]+/)*[\w-]+\.(?:md|json|png|jpg)"
     r"|scripts/\w+\.py|tests/test_\w+\.py"
 )
@@ -46,9 +47,11 @@ def main(root=ROOT):
             if not item.isfile() or not item.name.startswith(f"{release}/"):
                 raise SystemExit(f"Unexpected source member: {item.name}")
             name = item.name.removeprefix(f"{release}/")
+            if SOURCE_ONLY.fullmatch(name) and f"/{name}" not in excluded:
+                continue
             if name.startswith("src/skylog/"):
                 files[name.removeprefix("src/")] = source.extractfile(item).read()
-            elif not SOURCE_ONLY.fullmatch(name) or f"/{name}" in excluded:
+            else:
                 raise SystemExit(f"Unexpected source file: {name}")
         verify("Source distribution", files, expected)
     with ZipFile(dist / f"{release}-py3-none-any.whl") as wheel:

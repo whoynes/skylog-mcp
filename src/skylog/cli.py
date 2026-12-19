@@ -7,7 +7,10 @@ import sys
 from pathlib import Path
 
 
-def _plugin(action):
+def _plugin(action, client):
+    command = [action]
+    if client:
+        command.append(client)
     # Only execute a script from our own source tree, never the caller's directory.
     module = Path(__file__).resolve()
     root = module.parents[2]
@@ -19,9 +22,9 @@ def _plugin(action):
     ):
         raise SystemExit(
             "This command needs the Skylog source folder. Extract the source ZIP "
-            f"and run 'uv run --locked --no-dev skylog plugin {action}' there."
+            f"and run 'uv run --locked --no-dev skylog plugin {' '.join(command)}' there."
         )
-    os.execv(sys.executable, [sys.executable, str(script), action])
+    os.execv(sys.executable, [sys.executable, str(script), *command])
 
 
 def main(argv=None):
@@ -35,8 +38,16 @@ def main(argv=None):
         description="Run skylog-mcp from your MCP client to explore Roman observations.",
     )
     commands = parser.add_subparsers(dest="command", required=True)
-    plugin = commands.add_parser("plugin", help="Build or install the Codex plugin")
+    plugin = commands.add_parser(
+        "plugin", help="Build client packages or install a local plugin"
+    )
     plugin.add_argument("action", choices=["build", "install"])
+    plugin.add_argument(
+        "client",
+        nargs="?",
+        choices=["codex", "claude-code"],
+        help="Install target (default codex)",
+    )
     commands.add_parser(
         "science", help="Try a demo or manage approved local FITS studies"
     )
@@ -47,7 +58,7 @@ def main(argv=None):
     clear.add_argument("--confirm", action="store_true", required=True)
     args = parser.parse_args(argv)
     if args.command == "plugin":
-        return _plugin(args.action)
+        return _plugin(args.action, args.client)
     if args.command == "clear-cache":
         from .local_cache import Cache, LocalCacheError
 

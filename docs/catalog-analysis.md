@@ -93,5 +93,5 @@ can reflect different sensitivities or footprints. Compare alternative radii
 and a shifted control before interpreting associations.
 
 For a counterpart in another survey, use a separate catalog service through
-your assistant. Follow the [research skill’s catalog checks](../src/skylog/skills/skylog-research/references/investigations.md#has-anyone-cataloged-it)
+your assistant. Follow the [research skill’s catalog checks](../src/skylog/plugin/skills/skylog-research/references/investigations.md#has-anyone-cataloged-it)
 and record that service’s coverage and source identifiers separately.

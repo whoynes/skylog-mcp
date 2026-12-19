@@ -1,6 +1,6 @@
 # Connect Skylog to your assistant
 
-Choose one connection. Both options launch the same Python server on your computer over stdio. The [Codex plugin](plugin.md) includes the research skill. Standalone clients can use the `investigate` prompt or read `skill://skylog-research/SKILL.md` for the same workflow.
+Choose one connection per client. The [client packages](plugin.md) and standalone configurations launch the same Python server on your computer over stdio. Standalone clients can use the `investigate` prompt or read `skill://skylog-research/SKILL.md` for the same workflow.
 
 ## Standalone server
 
@@ -10,7 +10,34 @@ Install [uv](https://docs.astral.sh/uv/getting-started/installation/), extract a
 codex mcp add skylog -- uv run --locked --no-dev --directory "$PWD" skylog-mcp
 ```
 
-For other clients, add this server to your existing MCP configuration. Replace the directory with the absolute path to that folder. Use the absolute path to `uv` if your desktop app cannot find it.
+### ChatGPT desktop
+
+In [Settings → MCP servers → Add server](https://learn.chatgpt.com/docs/extend/mcp), select **STDIO**. Name the server `skylog`. Set the command to the absolute path of `uv` (run `command -v uv` on macOS or Linux). Enter each argument separately, including the full path to your extracted source folder as one argument.
+
+```text
+run
+--locked
+--no-dev
+--directory
+/absolute/path/to/skylog
+skylog-mcp
+```
+
+Save and select **Restart**. Check `/mcp` in a local session. If Codex on the same host already has Skylog, use that connection. A cloud-only conversation cannot start a local process.
+
+### Claude Code
+
+From that same source folder, use the [stdio installer](https://code.claude.com/docs/en/mcp) to register the server for your user account.
+
+```sh
+claude mcp add --transport stdio --scope user skylog -- uv run --locked --no-dev --directory "$PWD" skylog-mcp
+```
+
+Check `claude mcp get skylog`. To remove this standalone registration, use `claude mcp remove --scope user skylog`.
+
+### Manual stdio configuration
+
+For JSON clients, add this server to your existing MCP configuration. Replace the directory with the absolute path to that folder. Use the absolute path to `uv` if your desktop app cannot find it.
 
 ```json
 {
@@ -32,10 +59,10 @@ The client starts and stops the server. A terminal running `skylog-mcp` directly
 If you already have the built wheel, use it directly. For instance, set the MCP command to `uvx` and use these arguments, replacing the path with the absolute path to your file.
 
 ```json
-["--from", "/absolute/path/to/skylog_mcp-0.3.0-py3-none-any.whl", "skylog-mcp"]
+["--from", "/absolute/path/to/skylog_mcp-0.3.1-py3-none-any.whl", "skylog-mcp"]
 ```
 
-A wheel resolves compatible dependencies on first use. The source route pins the full environment. Building or installing the Codex plugin requires the source tree.
+A wheel resolves compatible dependencies on first use. The source route pins the full environment. The local package builder requires the source tree.
 
 ## Control downloads
 

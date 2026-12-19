@@ -1,0 +1,12 @@
+{
+  "name": "skylog-mcp",
+  "interface": {"displayName": "Skylog"},
+  "plugins": [
+    {
+      "name": "skylog",
+      "source": {"source": "local", "path": "./src/skylog/plugin"},
+      "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
+      "category": "Productivity"
+    }
+  ]
+}

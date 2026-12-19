@@ -5,7 +5,7 @@
 | No tools appear | Restart the client. Verify it can find `uv`, that the path in its [configuration](installation.md) is absolute, and that the source folder contains `pyproject.toml` and `uv.lock`. Allow extra startup time on first use. |
 | The terminal appears to wait | A stdio server waits for a client. Register the launch command in your MCP client and open a new session. |
 | The seven study tools are missing | Set `SKYLOG_STUDIES_DIR` to the same absolute path in the CLI and client server environment. Restart the server and check `science_status`. [Study settings](studies.md#ask-your-assistant) |
-| Two Skylog entries appear | Choose a single standalone or [plugin](plugin.md) connection. The plugin installer checks for an enabled standalone entry. |
+| Two Skylog entries appear | Keep one registration. [Uninstall the previous plugin](plugin.md#updating) or remove the standalone server before switching routes. |
 | Plugin packaging reports unexpected files | Inspect the generated marketplace under `dist/`. Move stale output aside before rebuilding. Keep credentials and local data out of that folder. |
 | A target name fails | Use an unambiguous identifier or pass both `ra` and `dec` in ICRS degrees. Check the returned center. |
 | No observations found | Check filter, radius, date and dataset category. Empty coverage differs from failed or incomplete archive queries. Try one filter and a smaller field. |

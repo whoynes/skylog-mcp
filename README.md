@@ -2,7 +2,7 @@
 
 Skylog is a local MCP server for the Nancy Grace Roman Space Telescope archive. Your AI assistant can find exposures, compare calibrated images and match catalog sources across filters.
 
-[Quickstart](#quickstart) · [Research skill](src/skylog/skills/skylog-research/) · [Gallery](docs/research/README.md) · [Docs](docs/README.md)
+[Quickstart](#quickstart) · [Research skill](src/skylog/plugin/skills/skylog-research/) · [Gallery](docs/research/README.md) · [Docs](docs/README.md)
 
 <p align="center">
   <a href="docs/assets/north.jpg"><img src="docs/assets/north.jpg" width="160" alt="Five-filter research composite of the North field with two bright central peaks."></a>
@@ -16,21 +16,15 @@ Skylog is a local MCP server for the Nancy Grace Roman Space Telescope archive. 
 
 ## Quickstart
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and extract the [Skylog ZIP](https://github.com/whoynes/skylog-mcp/archive/refs/heads/main.zip) to a permanent folder. In the folder containing `pyproject.toml`, run **one** of these commands and start a new Codex session.
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and choose your client. Use one Skylog connection per client. Open a new local session after setup.
 
-**Codex plugin** · Install the server and research skill together
+| Client | Install |
+| --- | --- |
+| [ChatGPT desktop and Codex](docs/plugin.md#chatgpt-desktop-and-codex) | Run `codex plugin marketplace add https://github.com/whoynes/skylog-mcp.git` then `codex plugin add skylog@skylog-mcp`. [Desktop without the CLI](docs/installation.md#chatgpt-desktop) |
+| [Claude Code](docs/plugin.md#claude-code) | Run `claude plugin install skylog --marketplace whoynes/skylog-mcp`. |
+| [Claude Desktop](docs/plugin.md#claude-desktop) | Build the extension from the [source ZIP](https://github.com/whoynes/skylog-mcp/archive/refs/heads/main.zip) with `uv run --locked --no-dev skylog plugin build`. Install the `.mcpb` in Settings. |
 
-```sh
-uv run --locked --no-dev skylog plugin install
-```
-
-**Standalone MCP** · Connect the server to Codex on macOS or Linux
-
-```sh
-codex mcp add skylog -- uv run --locked --no-dev --directory "$PWD" skylog-mcp
-```
-
-[Other MCP clients](docs/installation.md#standalone-server) · [Install from a wheel](docs/installation.md#install-from-a-wheel) · [Plugin guide](docs/plugin.md) · [Troubleshooting](docs/troubleshooting.md)
+[Locked source install](docs/plugin.md#install-from-source) · [Standalone MCP](docs/installation.md#standalone-server) · [Other clients](docs/installation.md#manual-stdio-configuration) · [Troubleshooting](docs/troubleshooting.md)
 
 ## What Skylog can do
 
@@ -40,7 +34,7 @@ codex mcp add skylog -- uv run --locked --no-dev --directory "$PWD" skylog-mcp
 | [Compare the images](docs/research/credits.md#whirlpool-galaxy) at the same position. | MAST flagged both exposures as truncated. The image headers disagreed. |
 | [Count detections](docs/research/credits.md#whirlpool-galaxy) within 15 arcseconds in F062. | 422 of 34,293 detections fell inside the circle before quality cuts. |
 
-The [research skill](src/skylog/skills/skylog-research/) guides your assistant through quality checks and alternative explanations. Standalone clients can use the `investigate` prompt. Connect [NASA IMPACT’s Astroquery MCP](https://github.com/NASA-IMPACT/astroquery-mcp) for other catalogs and literature.
+The [research skill](src/skylog/plugin/skills/skylog-research/) guides your assistant through quality checks and alternative explanations. Standalone clients can use the `investigate` prompt. Connect [NASA IMPACT’s Astroquery MCP](https://github.com/NASA-IMPACT/astroquery-mcp) for other catalogs and literature.
 
 Skylog reuses verified files in a 512 MiB cache and keeps no search history. Each new image can transfer up to 73 MB. Skylog checks for a 5 GB free-space reserve. [Download controls](docs/installation.md#control-downloads) · [More prompts](docs/field-guide.md)
 

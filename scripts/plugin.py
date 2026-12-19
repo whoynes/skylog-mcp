@@ -3,6 +3,7 @@
 import argparse
 import json
 import re
+import runpy
 import shutil
 import subprocess
 import tomllib
@@ -25,8 +26,9 @@ def inventory(root):
     files = {
         name: source(root, name) for name in ("pyproject.toml", "uv.lock", "LICENSE")
     }
-    for name in ("plugin.json", "mcp.json", "README.md"):
-        files[name] = source(root, f"plugin/{name}")
+    for name in ("plugin.json", "README.md"):
+        files[name] = source(root, f"src/skylog/plugin/{name}")
+    files["mcp.json"] = source(root, "plugin/mcp.json")
     source_list = source(root, "plugin/files.txt").read_text(encoding="utf-8")
     for name in source_list.splitlines():
         if name in files or not re.fullmatch(
@@ -34,12 +36,43 @@ def inventory(root):
         ):
             raise ValueError(f"Review the path in plugin/files.txt: {name}")
         files[name] = source(root, name)
-        if name.startswith("src/skylog/skills/"):
-            files[name.removeprefix("src/skylog/")] = files[name]
+        if name.startswith("src/skylog/plugin/skills/"):
+            files[name.removeprefix("src/skylog/plugin/")] = files[name]
     return files
 
 
-def package(destination=None, *, root=ROOT):
+def claude_catalog(files):
+    """Give Claude Code the same skill and locked launch as the portable plugin."""
+    plugin = json.loads(files["plugin.json"].read_bytes())
+    server = json.loads(files["mcp.json"].read_bytes())["mcpServers"]["skylog"]
+    # Claude may run directly from the marketplace. Keep its venv and
+    # bytecode outside the distributed directory, including on repeat builds.
+    server.pop("cwd")
+    server["args"] = [
+        arg.replace("${PLUGIN_ROOT}", "${CLAUDE_PLUGIN_ROOT}") for arg in server["args"]
+    ]
+    server["env"] = {
+        "UV_PROJECT_ENVIRONMENT": "${CLAUDE_PLUGIN_DATA}/venv",
+        "PYTHONDONTWRITEBYTECODE": "1",
+    }
+    return {
+        "name": "skylog-local",
+        "owner": {"name": "Skylog contributors"},
+        "description": plugin["description"],
+        "plugins": [
+            {
+                "name": "skylog",
+                "source": "./plugins/skylog",
+                "version": plugin["version"],
+                "description": plugin["description"],
+                "strict": False,
+                "mcpServers": {"skylog": server},
+            }
+        ],
+    }
+
+
+def package(destination=None, *, root=ROOT, desktop=False):
     root = root.resolve()
     files = inventory(root)
     metadata = source(root, "plugin/marketplace.json")
@@ -56,11 +89,12 @@ def package(destination=None, *, root=ROOT):
         destination = root / "dist" / f"skylog-local-{version}"
     plugin = destination / "plugins/skylog"
     manifest = destination / ".agents/plugins/marketplace.json"
+    claude = destination / ".claude-plugin/marketplace.json"
     archive = destination.parent / f"skylog-{version}.zip"
 
     # Codex installs the entire directory. Reject stale files or links rather
     # than installing them or overwriting their targets during a rebuild.
-    allowed = {manifest, *(plugin / name for name in files)}
+    allowed = {manifest, claude, *(plugin / name for name in files)}
     if (
         destination.parent.is_symlink()
         or destination.is_symlink()
@@ -88,6 +122,10 @@ def package(destination=None, *, root=ROOT):
 
     manifest.parent.mkdir(parents=True, exist_ok=True)
     manifest.write_bytes(metadata.read_bytes())
+    claude.parent.mkdir(parents=True, exist_ok=True)
+    claude.write_text(
+        json.dumps(claude_catalog(files), indent=2) + "\n", encoding="utf-8"
+    )
     with ZipFile(archive, "w", compression=ZIP_DEFLATED) as z:
         for name, path in sorted(files.items()):
             data = path.read_bytes()
@@ -95,23 +133,49 @@ def package(destination=None, *, root=ROOT):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
             z.writestr(name, data)
+    if desktop:
+        builder = runpy.run_path(str(source(root, "scripts/desktop.py")))["package"]
+        builder(root, files, archive.with_suffix(".mcpb"), version)
     return archive, destination
 
 
-def preflight():
-    for program in ("codex", "uv"):
+def preflight(client="codex"):
+    for program in (client, "uv"):
         if not shutil.which(program):
             raise ValueError(f"Install {program} and make it available on PATH.")
+    if client == "claude":
+        check = subprocess.run(
+            ["claude", "mcp", "get", "skylog"],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        if check.returncode == 0:
+            raise ValueError(
+                "A standalone skylog MCP server is already configured in Claude Code."
+            )
+        if (
+            check.returncode != 1
+            or "No MCP server named" not in check.stdout + check.stderr
+        ):
+            raise ValueError("Check your Claude Code MCP settings.")
     try:
-        servers = json.loads(
-            subprocess.check_output(["codex", "mcp", "list", "--json"])
-        )
-        duplicate = any(
-            server["name"] == "skylog"
-            and server["enabled"]
-            and "PLUGIN_ROOT" not in (server["transport"].get("env") or {})
-            for server in servers
-        )
+        if client == "claude":
+            # Plugin servers are namespaced and invisible to "mcp get skylog".
+            plugins = json.loads(
+                subprocess.check_output(["claude", "plugin", "list", "--json"])
+            )
+            duplicate = any(
+                plugin["enabled"] and plugin["id"].startswith("skylog@")
+                for plugin in plugins
+            )
+        else:
+            servers = json.loads(
+                subprocess.check_output(["codex", "mcp", "list", "--json"])
+            )
+            duplicate = any(
+                server["name"] == "skylog" and server["enabled"] for server in servers
+            )
     except (
         AttributeError,
         KeyError,
@@ -120,40 +184,52 @@ def preflight():
         subprocess.CalledProcessError,
     ):
         raise ValueError(
-            "Check your Codex CLI installation and MCP settings."
+            f"Check your {client} CLI installation and MCP settings."
         ) from None
     if duplicate:
         raise ValueError(
-            "A standalone skylog MCP server is enabled. Keep it or disable it "
-            "before installing the plugin. No Codex settings were changed."
+            "An existing skylog plugin or standalone server is enabled. "
+            "Remove it before switching installations. No settings were changed."
         )
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["build", "install"])
+    parser.add_argument("client", nargs="?", choices=["codex", "claude-code"])
     opts = parser.parse_args()
+    if opts.client and opts.action != "install":
+        parser.error("Build creates packages for all clients. Omit the client name.")
+    client = "claude" if opts.client == "claude-code" else "codex"
     try:
         if opts.action == "install":
-            preflight()
-        archive, market = package()
+            preflight(client)
+        archive, market = package(desktop=opts.action == "build")
         print(archive, flush=True)
+        if opts.action == "build":
+            print(archive.with_suffix(".mcpb"))
     except (ValueError, OSError) as exc:
         parser.error(str(exc))
     if opts.action == "install":
         try:
             subprocess.run(
-                ["codex", "plugin", "marketplace", "add", str(market)], check=True
+                [client, "plugin", "marketplace", "add", str(market)], check=True
             )
             subprocess.run(
-                ["codex", "plugin", "add", "skylog@skylog-local"], check=True
+                [
+                    client,
+                    "plugin",
+                    "install" if client == "claude" else "add",
+                    "skylog@skylog-local",
+                ],
+                check=True,
             )
         except subprocess.CalledProcessError:
             parser.error(
-                "Installation stopped. Check Codex plugin support and any existing "
+                "Installation stopped. Check client plugin support and any existing "
                 "skylog-local marketplace. See docs/plugin.md for recovery."
             )
-        print("Skylog plugin installed. Open a new Codex session to start exploring.")
+        print("Skylog plugin installed. Open a new session to start exploring.")
 
 
 if __name__ == "__main__":

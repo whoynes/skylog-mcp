@@ -1,0 +1,15 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "skylog": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": [
+        "--no-config",
+        "--from",
+        "https://github.com/whoynes/skylog-mcp/archive/a8d0e100e0a77385991033290bac6a48fe44a90c.zip",
+        "skylog-mcp"
+      ]
+    }
+  }
+}

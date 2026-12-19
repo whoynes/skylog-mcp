@@ -23,6 +23,10 @@ desktop.ini
 .skylog/
 /.aws/
 /.codex/
+/.claude/settings*.json
+/.claude/worktrees/
+/.claude/projects/
+/.claude/plugins/
 /.mcp.json
 *.pem
 *.key
