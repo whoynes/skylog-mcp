@@ -12,7 +12,7 @@ jobs:
         python: ["3.11", "3.13"]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Check for committed local artifacts
         run: |
           git ls-files --cached --ignored --exclude-per-directory=.gitignore > "$RUNNER_TEMP/ignored-files"
